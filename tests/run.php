@@ -397,6 +397,13 @@ sgnl_training_store( array_merge( $td, array( 'note' => 'In den Ferien kein Trai
 t_eq( count( (array) get_option( 'sgnl_training_history' ) ), 1, 'Vorheriger Stand wird aufbewahrt' );
 t_has( sgnl_training_render( array() ), 'In den Ferien kein Training.', 'Hinweis unter dem Plan' );
 wp_update_nav_menu_item( $menu, 0, array( 'menu-item-object-id' => $teams, 'menu-item-object' => 'page', 'menu-item-type' => 'post_type', 'menu-item-status' => 'publish' ) );
+// Bringt die Installation (z. B. das Theme) schon eine Seite mit dem Block mit, diese vorher entfernen –
+// geprüft wird, dass das Plugin die Seite selbst richtig anlegt
+foreach ( get_posts( array( 'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1, 's' => 'wp:sgnl/training' ) ) as $vorhanden ) {
+	if ( false !== strpos( $vorhanden->post_content, '<!-- wp:sgnl/training' ) ) {
+		wp_delete_post( $vorhanden->ID, true );
+	}
+}
 $tp_id = sgnl_training_create_page();
 t_ok( $tp_id > 0, 'Seite „Trainingszeiten“ angelegt' );
 t_eq( (int) wp_get_post_parent_id( $tp_id ), (int) $ueber, '… unter „Über uns“' );
