@@ -102,6 +102,11 @@
 .sgnl-event__links .sgnl-doc.is-primary { background: var(--ev-primary); color: #fff; }
 .sgnl-event__links .sgnl-doc:hover { filter: brightness(.96); }
 .sgnl-event__links .sgnl-doc:hover span { text-decoration: none; }
+/* Knopf zur Anmeldung im Anmeldeportal */
+.sgnl-anm.is-voll { color: var(--muted, #5B6B83); cursor: default; }
+.sgnl-event__links .sgnl-anm.is-voll { background: transparent; border: 1px solid currentColor; }
+.sgnl-event__links .sgnl-anm.is-bald:not(.is-primary) { background: var(--ev-water); }
+.sgnl-next__anm { margin-top: .3rem; font-size: .82rem; align-self: flex-start; }
 
 @media (prefers-reduced-motion: reduce) { .sgnl-event { transition: none; } .sgnl-event:hover { transform: none; } }
 @media print {

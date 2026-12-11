@@ -97,6 +97,40 @@ t_ok( in_array( $fut, wp_list_pluck( sgnl_events_query( 'upcoming' ), 'id' ), tr
 t_ok( in_array( $fut, wp_list_pluck( sgnl_events_query( 'upcoming', 0, array( 'ferien' ) ), 'id' ), true ), 'Filter nach Kategorie (Ferien)' );
 t_ok( ! in_array( $a, wp_list_pluck( sgnl_events_query( 'upcoming', 0, array( 'ferien' ) ), 'id' ), true ), 'Filter schließt andere Kategorien aus' );
 
+// Verknüpfung mit dem Anmeldeportal (Portal-Antworten werden hier vorgetäuscht)
+t_eq( sgnl_anmeldung_normalisieren( '21' ), 'https://sgnl-portal.de/event?id=21', 'Event-Nummer wird zum Portal-Link' );
+t_eq( sgnl_anmeldung_normalisieren( 'https://sgnl-portal.de/event.php?id=7&x=1' ), 'https://sgnl-portal.de/event?id=7', 'Alter Portal-Link wird zur kurzen Adresse' );
+t_eq( sgnl_anmeldung_normalisieren( 'example.org/anmeldung' ), 'https://example.org/anmeldung', 'Fremder Link bleibt erhalten' );
+t_eq( sgnl_portal_event_id( 'https://example.org/event?id=3' ), 0, 'Fremde Seite ist kein Portal-Event' );
+$GLOBALS['sgnl_t_portal'] = array(
+	21 => array( 200, array( 'status' => 'offen', 'name' => 'Schwimmkurs', 'kurs_nummer' => 'SK-27-01' ) ),
+	22 => array( 200, array( 'status' => 'bald', 'anmeldung_start' => '2030-03-01T10:00:00+01:00' ) ),
+	23 => array( 200, array( 'status' => 'geschlossen' ) ),
+	24 => array( 404, array() ),
+	25 => array( 200, array( 'status' => 'voll' ) ),
+);
+add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
+	if ( preg_match( '#sgnl-portal\.de/api_event\?id=(\d+)#', $url, $m ) && isset( $GLOBALS['sgnl_t_portal'][ (int) $m[1] ] ) ) {
+		list( $code, $body ) = $GLOBALS['sgnl_t_portal'][ (int) $m[1] ];
+		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+	}
+	return $pre;
+}, 10, 3 );
+foreach ( array( 21, 22, 23, 24, 25 ) as $pid ) {
+	delete_transient( 'sgnl_portal_ev_' . $pid );
+}
+$anm = t_event( 'Schwimmkurs Test', array( 'start' => t_day( 30 ), 'anmeldung' => '21' ) );
+t_eq( sgnl_event_get( $anm )['anmeldung'], 'https://sgnl-portal.de/event?id=21', 'Anmeldung wird als Portal-Link gespeichert' );
+t_has( sgnl_events_doc_links( sgnl_event_get( $anm ), true ), 'Zur Anmeldung', 'Offene Anmeldung: Knopf „Zur Anmeldung“' );
+t_has( sgnl_events_doc_links( sgnl_event_get( $anm ), true ), 'is-primary', '… hervorgehoben' );
+t_has( sgnl_event_anmeldung_link( array( 'anmeldung' => 'https://sgnl-portal.de/event?id=22' ) ), 'Anmeldung ab 01.03.', 'Anmeldung öffnet später: Datum steht am Knopf' );
+t_eq( sgnl_event_anmeldung_link( array( 'anmeldung' => 'https://sgnl-portal.de/event?id=23' ) ), '', 'Anmeldeschluss vorbei: kein Knopf' );
+t_eq( sgnl_event_anmeldung_link( array( 'anmeldung' => 'https://sgnl-portal.de/event?id=24' ) ), '', 'Nicht freigeschaltet: kein Knopf' );
+t_has( sgnl_event_anmeldung_link( array( 'anmeldung' => 'https://sgnl-portal.de/event?id=25' ) ), 'Ausgebucht', 'Ausgebucht: Hinweis statt Link' );
+t_eq( sgnl_event_anmeldung_link( array( 'anmeldung' => 'https://sgnl-portal.de/event?id=21', 'past' => true ) ), '', 'Vergangener Termin: kein Knopf' );
+t_has( sgnl_event_anmeldung_link( array( 'anmeldung' => 'https://example.org/anmeldung' ) ), 'https://example.org/anmeldung', 'Fremder Anmelde-Link wird direkt verlinkt' );
+t_has( sgnl_next_events_render( array( 'count' => 10 ) ), 'sgnl-next__anm', 'Nächste Termine zeigen den Anmelde-Knopf' );
+
 $r = sgnl_events_render( array() );
 t_has( $r, 'sgnl-events__filter', 'Kategorie-Filter wird angezeigt' );
 t_has( $r, 'data-cat="ferien"', 'Termine tragen ihre Kategorie' );

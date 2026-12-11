@@ -31,6 +31,7 @@ function sgnl_event_fields() {
 		'livetiming'      => __( 'Live-Timing', 'sgnl-core' ),
 		'ergebnis'        => __( 'Ergebnisse', 'sgnl-core' ),
 		'protokoll'       => __( 'Protokoll', 'sgnl-core' ),
+		'anmeldung'       => __( 'Anmeldung (Anmeldeportal)', 'sgnl-core' ),
 	);
 }
 
@@ -496,6 +497,7 @@ function sgnl_events_icon( $name ) {
 		'ext'    => '<path d="M14 4h6v6"/><path d="M10 14 20 4"/><path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/>',
 		'live'   => '<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 16.2a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14M19 19a10 10 0 0 0 0-14"/>',
 		'trophy' => '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7M10 17h4"/>',
+		'pen'    => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
 	);
 	return '<svg class="sgnl-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 }
@@ -525,8 +527,9 @@ function sgnl_events_doc_link( $url, $label, $icon = 'doc', $class = '' ) {
  * @return string
  */
 function sgnl_events_doc_links( array $e, $tiles = false ) {
-	$out   = '';
-	$first = true;
+	// Verknüpfung mit dem Anmeldeportal: Knopf „Zur Anmeldung“ steht vorn und ist hervorgehoben
+	$out   = function_exists( 'sgnl_event_anmeldung_link' ) ? sgnl_event_anmeldung_link( $e, $tiles ) : '';
+	$first = '' === $out;
 	foreach ( array(
 		'ausschreibung'   => array( __( 'Ausschreibung', 'sgnl-core' ), 'doc' ),
 		'meldeuebersicht' => array( __( 'Meldeübersicht', 'sgnl-core' ), 'list' ),
@@ -1028,6 +1031,50 @@ function sgnl_events_file_field( $key, $value, $label, $help = '' ) {
 }
 
 /**
+ * Feld „Anmeldung im Anmeldeportal“ (optional) mit aktuellem Status aus dem Portal.
+ *
+ * @param array $e Termin.
+ */
+function sgnl_event_anmeldung_field( array $e ) {
+	$url = (string) $e['anmeldung'];
+	$id  = $url && function_exists( 'sgnl_portal_event_id' ) ? sgnl_portal_event_id( $url ) : 0;
+	$s   = $id ? sgnl_portal_status( $id ) : null;
+	$txt = array(
+		'offen'          => __( 'Anmeldung offen', 'sgnl-core' ),
+		'bald'           => __( 'Anmeldung öffnet erst noch', 'sgnl-core' ),
+		'warteliste'     => __( 'voll – Anmeldung auf die Warteliste', 'sgnl-core' ),
+		'voll'           => __( 'ausgebucht (ohne Warteliste) – „Ausgebucht“ ohne Link', 'sgnl-core' ),
+		'geschlossen'    => __( 'Anmeldeschluss vorbei – der Knopf wird ausgeblendet', 'sgnl-core' ),
+		'nicht_gefunden' => __( 'im Portal nicht gefunden oder noch nicht freigeschaltet – der Knopf wird ausgeblendet', 'sgnl-core' ),
+	);
+	?>
+	<div class="sgnl-ev__field sgnl-ev__file">
+		<label for="sgnl-ev-anmeldung"><?php esc_html_e( 'Anmeldung im Anmeldeportal (optional)', 'sgnl-core' ); ?></label>
+		<div class="sgnl-ev__filerow">
+			<input type="text" class="widefat" id="sgnl-ev-anmeldung" name="sgnl_event[anmeldung]" value="<?php echo esc_attr( $url ); ?>" placeholder="<?php echo esc_attr( sgnl_portal_url() . '/event?id=21' ); ?>" inputmode="url" autocomplete="off">
+			<a class="button" href="<?php echo esc_url( $url ? $url : sgnl_portal_url() . '/admin_dashboard.php' ); ?>" target="_blank" rel="noopener"><?php echo $url ? esc_html__( 'Öffnen', 'sgnl-core' ) : esc_html__( 'Zum Portal', 'sgnl-core' ); ?></a>
+		</div>
+		<p class="description"><?php esc_html_e( 'Link zur Anmeldeseite oder einfach die Event-Nummer (z. B. 21). Dann bekommt der Termin auf der Website automatisch einen Knopf „Zur Anmeldung“. Den Link findest du im Anmeldeportal unter „Event bearbeiten“ oder im Dashboard unter „Mehr“.', 'sgnl-core' ); ?></p>
+		<?php if ( $id ) : ?>
+			<p class="description"><strong><?php esc_html_e( 'Im Portal:', 'sgnl-core' ); ?></strong>
+				<?php
+				if ( $s ) {
+					echo esc_html( ( $s['name'] ?? '' ) ? $s['name'] . ( ! empty( $s['kurs_nummer'] ) ? ' (' . $s['kurs_nummer'] . ')' : '' ) . ' – ' : '' );
+					echo esc_html( $txt[ $s['status'] ] ?? $s['status'] );
+					if ( ! empty( $s['code_erforderlich'] ) ) {
+						echo ' · ' . esc_html__( 'mit Anmeldecode', 'sgnl-core' );
+					}
+				} else {
+					esc_html_e( 'gerade nicht erreichbar – der Knopf erscheint trotzdem.', 'sgnl-core' );
+				}
+				?>
+			</p>
+		<?php endif; ?>
+	</div>
+	<?php
+}
+
+/**
  * Hauptfelder.
  *
  * @param WP_Post $post Termin.
@@ -1082,6 +1129,7 @@ function sgnl_event_details_box( $post ) {
 			<input type="text" class="widefat" id="sgnl-ev-team" name="sgnl_event[team]" value="<?php echo esc_attr( $e['team'] ); ?>" list="sgnl-ev-list-team" autocomplete="off" placeholder="<?php esc_attr_e( 'z. B. 1. Mannschaft, Masters', 'sgnl-core' ); ?>">
 		</div>
 		<?php sgnl_events_file_field( 'ausschreibung', $e['ausschreibung'], __( 'Ausschreibung (optional)', 'sgnl-core' ), __( 'PDF aus der Mediathek wählen bzw. hochladen – oder einen Link einfügen. Kann leer bleiben, z. B. bei Ferien oder Jugendveranstaltungen.', 'sgnl-core' ) ); ?>
+		<?php sgnl_event_anmeldung_field( $e ); ?>
 	</div>
 	<?php
 }
@@ -1230,6 +1278,7 @@ function sgnl_event_save_fields( $post_id, array $in ) {
 	foreach ( array( 'ausschreibung', 'meldeuebersicht', 'meldeergebnis', 'livetiming', 'ergebnis', 'protokoll' ) as $k ) {
 		$vals[ $k ] = esc_url_raw( trim( (string) ( $in[ $k ] ?? '' ) ) );
 	}
+	$vals['anmeldung'] = function_exists( 'sgnl_anmeldung_normalisieren' ) ? sgnl_anmeldung_normalisieren( $in['anmeldung'] ?? '' ) : esc_url_raw( trim( (string) ( $in['anmeldung'] ?? '' ) ) );
 	foreach ( $vals as $k => $v ) {
 		if ( '' === $v ) {
 			delete_post_meta( $post_id, '_sgnl_' . $k );
@@ -1306,7 +1355,7 @@ add_action( 'manage_sgnl_event_posts_custom_column', function ( $col, $id ) {
 			echo esc_html( $e['team'] );
 			break;
 		case 'sgnl_docs':
-			foreach ( array( 'ausschreibung' => 'A', 'meldeergebnis' => 'M', 'livetiming' => 'L', 'ergebnis' => 'E', 'protokoll' => 'P' ) as $k => $abbr ) {
+			foreach ( array( 'anmeldung' => 'An', 'ausschreibung' => 'A', 'meldeergebnis' => 'M', 'livetiming' => 'L', 'ergebnis' => 'E', 'protokoll' => 'P' ) as $k => $abbr ) {
 				$label = sgnl_event_fields()[ $k ];
 				if ( $e[ $k ] ) {
 					printf( '<a class="sgnl-ev-doc is-set" href="%s" target="_blank" title="%s">%s</a>', esc_url( $e[ $k ] ), esc_attr( $label ), esc_html( $abbr ) );
@@ -1589,7 +1638,9 @@ function sgnl_next_events_render( $a ) {
 			$h   .= '<li class="sgnl-next__item"' . ( $cat ? ' style="--cat:' . esc_attr( $cat['color'] ) . '"' : '' ) . '>'
 				. '<span class="sgnl-next__date"><b>' . (int) $d . '</b>' . esc_html( sgnl_month_name( $m, true ) ) . '</span>'
 				. '<span class="sgnl-next__text"><strong>' . esc_html( $e['title'] ) . '</strong>'
-				. '<small>' . esc_html( sgnl_event_date_label( $e ) . ( $meta ? ' · ' . implode( ' · ', $meta ) : '' ) ) . '</small></span></li>';
+				. '<small>' . esc_html( sgnl_event_date_label( $e ) . ( $meta ? ' · ' . implode( ' · ', $meta ) : '' ) ) . '</small>'
+				. ( function_exists( 'sgnl_event_anmeldung_link' ) ? str_replace( 'class="sgnl-doc ', 'class="sgnl-doc sgnl-next__anm ', sgnl_event_anmeldung_link( $e ) ) : '' )
+				. '</span></li>';
 		}
 		$h .= '</ul>';
 	}
