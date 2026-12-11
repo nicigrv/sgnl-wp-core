@@ -205,7 +205,13 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
     await page.screenshot({ path: path.join(SHOTS, 'admin-termine.png'), fullPage: true });
     // Ankündigungen
     await page.goto(`${BASE}/wp-admin/edit.php?post_type=sgnl_announce`, { waitUntil: 'networkidle' });
-    (await page.locator('text=wird gezeigt').count()) >= 2 ? ok('Ankündigungen: Liste zeigt „wird gezeigt“') : fail('Ankündigungen: Liste');
+    // Die Test-Ankündigungen gelten bis 05.12.2026 – danach sind sie (richtigerweise) ausgeblendet
+    const annVorbei = new Date().toISOString().slice(0, 10) > '2026-12-05';
+    if (annVorbei) {
+      (await page.locator('text=abgelaufen').count()) >= 2 ? ok('Ankündigungen: Liste zeigt „abgelaufen“ (Termin vorbei)') : fail('Ankündigungen: Liste');
+    } else {
+      (await page.locator('text=wird gezeigt').count()) >= 2 ? ok('Ankündigungen: Liste zeigt „wird gezeigt“') : fail('Ankündigungen: Liste');
+    }
     await page.screenshot({ path: path.join(SHOTS, 'admin-ankuendigungen.png'), fullPage: true });
     await page.goto(`${BASE}/wp-admin/edit.php?post_type=sgnl_announce&page=sgnl-announcements`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: path.join(SHOTS, 'admin-ankuendigungen-einstellungen.png'), fullPage: true });
@@ -215,7 +221,8 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       const a = document.getElementById('ankuendigungen'), n = document.getElementById('news');
       return a && n ? n.getBoundingClientRect().top < a.getBoundingClientRect().top && n.nextElementSibling === a : null;
     });
-    order ? ok('Startseite: Ankündigungen direkt unter den News') : fail('Startseite: Ankündigungen nicht direkt unter den News (' + order + ')');
+    if (annVorbei && order === null) ok('Startseite: keine Ankündigungen mehr (Termin vorbei) – Reihenfolge nicht prüfbar');
+    else order ? ok('Startseite: Ankündigungen direkt unter den News') : fail('Startseite: Ankündigungen nicht direkt unter den News (' + order + ')');
     const sec = page.locator('#ankuendigungen');
     if (await sec.count()) { await sec.screenshot({ path: path.join(SHOTS, 'ankuendigungen-desktop.png') }); }
     await page.setViewportSize({ width: 390, height: 844 });
