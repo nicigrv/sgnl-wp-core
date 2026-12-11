@@ -397,11 +397,13 @@ sgnl_training_store( array_merge( $td, array( 'note' => 'In den Ferien kein Trai
 t_eq( count( (array) get_option( 'sgnl_training_history' ) ), 1, 'Vorheriger Stand wird aufbewahrt' );
 t_has( sgnl_training_render( array() ), 'In den Ferien kein Training.', 'Hinweis unter dem Plan' );
 wp_update_nav_menu_item( $menu, 0, array( 'menu-item-object-id' => $teams, 'menu-item-object' => 'page', 'menu-item-type' => 'post_type', 'menu-item-status' => 'publish' ) );
-// Bringt die Installation (z. B. das Theme) schon eine Seite mit dem Block mit, diese vorher entfernen –
-// geprüft wird, dass das Plugin die Seite selbst richtig anlegt
-foreach ( get_posts( array( 'post_type' => 'page', 'post_status' => 'any', 'numberposts' => -1, 's' => 'wp:sgnl/training' ) ) as $vorhanden ) {
+// Bringt die Installation (z. B. die Startseite des Themes) schon eine Seite mit dem Block mit,
+// diese für den Anlegetest kurz auf Entwurf setzen und danach wiederherstellen
+$tr_vorhanden = array();
+foreach ( get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'numberposts' => -1 ) ) as $vorhanden ) {
 	if ( false !== strpos( $vorhanden->post_content, '<!-- wp:sgnl/training' ) ) {
-		wp_delete_post( $vorhanden->ID, true );
+		$tr_vorhanden[] = $vorhanden->ID;
+		wp_update_post( array( 'ID' => $vorhanden->ID, 'post_status' => 'draft' ) );
 	}
 }
 $tp_id = sgnl_training_create_page();
@@ -410,6 +412,9 @@ t_eq( (int) wp_get_post_parent_id( $tp_id ), (int) $ueber, '… unter „Über u
 t_eq( sgnl_training_create_page(), 0, '… nur einmal' );
 t_ok( in_array( $tp_id, array_map( 'intval', wp_list_pluck( wp_get_nav_menu_items( $menu ), 'object_id' ) ), true ), '… und im Menü neben „Unsere Mannschaften“' );
 $urls[] = '/ueber-uns/trainingszeiten/';
+foreach ( $tr_vorhanden as $vid ) {
+	wp_update_post( array( 'ID' => $vid, 'post_status' => 'publish' ) );
+}
 
 /* =========================================================================
  * Übernahme der alten Datenbank (SQL-Export)
