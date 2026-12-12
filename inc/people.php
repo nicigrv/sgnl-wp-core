@@ -545,7 +545,7 @@ add_filter( 'manage_sgnl_gruppe_custom_column', function ( $out, $col, $term_id 
 	if ( 'training' === $art ) {
 		return '<span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px;background:' . esc_attr( $f ? $f : '#1F44B8' ) . '"></span>' . esc_html__( 'Trainingsgruppe', 'sgnl-core' );
 	}
-	return esc_html__( 'Team', 'sgnl-core' ) . ( '1' === (string) get_term_meta( $term_id, 'auto', true ) ? ' · ' . esc_html__( 'automatisch alle Trainer', 'sgnl-core' ) : '' );
+	return esc_html__( 'Team', 'sgnl-core' ) . ( '1' === (string) get_term_meta( $term_id, 'auto', true ) ? ' · ' . esc_html( sprintf( /* translators: %d Anzahl */ __( 'automatisch alle Trainer (%d)', 'sgnl-core' ), count( sgnl_people_in_group( (string) get_term( $term_id, 'sgnl_gruppe' )->slug ) ) ) ) : '' );
 }, 10, 3 );
 
 /* Namensänderungen sofort in den Trainingszeiten (gespeicherte Namen) übernehmen */

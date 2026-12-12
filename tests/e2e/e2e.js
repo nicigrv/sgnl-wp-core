@@ -193,7 +193,8 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       personen >= 10 ? ok('Personen-Liste: ' + personen + ' Personen') : fail('Personen-Liste: ' + personen);
       await page.screenshot({ path: path.join(SHOTS, 'admin-personen.png'), fullPage: true });
       await page.goto(`${BASE}/wp-admin/edit-tags.php?taxonomy=sgnl_gruppe&post_type=sgnl_person`, { waitUntil: 'networkidle' });
-      /Trainerteam/.test(await page.content()) && /Vorstand/.test(await page.content()) ? ok('Gruppen: Trainerteam und Vorstand') : fail('Gruppen fehlen');
+      const gh = await page.content();
+      /Vorstand/.test(gh) && /automatisch alle Trainer \(([1-9]\d*)\)/.test(gh) ? ok('Gruppen: Vorstand und Trainerteam mit ' + gh.match(/automatisch alle Trainer \((\d+)\)/)[1] + ' Personen') : fail('Gruppen fehlen');
       await page.screenshot({ path: path.join(SHOTS, 'admin-gruppen.png'), fullPage: true });
     }
     // Mannschaften-Übersicht: Bildauswahl im Editor
