@@ -348,7 +348,8 @@ function sgnl_people_group_similar( $name ) {
  */
 function sgnl_people_render( $a = array() ) {
 	$slug  = (string) ( $a['group'] ?? '' );
-	$align = in_array( $a['align'] ?? 'wide', array( 'wide', 'full' ), true ) ? ' align' . $a['align'] : '';
+	$al    = (string) ( $a['align'] ?? 'wide' );
+	$align = in_array( $al, array( 'wide', 'full' ), true ) ? ' align' . $al : '';
 	$group = null;
 	foreach ( sgnl_people_groups() as $g ) {
 		if ( $g->slug === $slug || ( '' !== $slug && sgnl_people_key( $g->name ) === sgnl_people_key( $slug ) ) ) {
