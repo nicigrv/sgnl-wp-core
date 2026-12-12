@@ -170,17 +170,31 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       rows === 19 ? ok('Trainingszeiten-Tabelle: 19 Zeilen') : fail('Trainingszeiten-Tabelle: ' + rows);
       await page.click('#sgnl-ta-add');
       const last = page.locator('#sgnl-ta-rows tr').last();
-      await last.locator('select').selectOption('7');
+      await last.locator('select[name$="[day]"]').selectOption('7');
       await last.locator('.sgnl-ta__hm').first().fill('10:00');
       await last.locator('.sgnl-ta__hm').nth(1).fill('11');
-      await last.locator('input[name$="[group]"]').fill('Testgruppe');
-      await last.locator('textarea').fill('Erika Muster');
+      const gruppen = await last.locator('select.sgnl-ta__group option').allTextContents();
+      gruppen.includes('1. Mannschaft') ? ok('Trainingszeiten: Gruppe aus der Liste wählbar') : fail('Gruppenliste: ' + gruppen.join(', '));
+      await last.locator('select.sgnl-ta__group').selectOption({ label: '1. Mannschaft' });
+      await last.locator('.sgnl-ta__tr summary').click();
+      const haken = last.locator('.sgnl-ta__trlist input[type="checkbox"]').first();
+      const trainer = ((await last.locator('.sgnl-ta__trlist label').first().textContent()) || '').trim();
+      await haken.check();
+      (await last.locator('.sgnl-ta__tr summary').textContent()).includes(trainer) ? ok('Übungsleiter per Haken: ' + trainer) : fail('Zusammenfassung zeigt den Übungsleiter nicht');
       await page.screenshot({ path: path.join(SHOTS, 'admin-trainingszeiten.png'), fullPage: true });
       await Promise.all([page.waitForNavigation(), page.click('#sgnl-ta-form button[type="submit"]')]);
       const saved = await page.$$eval('#sgnl-ta-rows tr', r => r.length);
       saved === 20 ? ok('Neue Trainingszeit gespeichert') : fail('Nach dem Speichern: ' + saved + ' Zeilen');
       await page.goto(BASE + '/ueber-uns/trainingszeiten/', { waitUntil: 'networkidle' });
-      (await page.content()).includes('Testgruppe') && (await page.content()).includes('Sonntag') ? ok('… und auf der Website sichtbar') : fail('Neue Zeit fehlt auf der Website');
+      const html = await page.content();
+      html.includes('Sonntag') && html.includes(trainer) ? ok('… und auf der Website sichtbar') : fail('Neue Zeit fehlt auf der Website');
+      await page.goto(`${BASE}/wp-admin/edit.php?post_type=sgnl_person`, { waitUntil: 'networkidle' });
+      const personen = await page.$$eval('#the-list tr', r => r.length);
+      personen >= 10 ? ok('Personen-Liste: ' + personen + ' Personen') : fail('Personen-Liste: ' + personen);
+      await page.screenshot({ path: path.join(SHOTS, 'admin-personen.png'), fullPage: true });
+      await page.goto(`${BASE}/wp-admin/edit-tags.php?taxonomy=sgnl_gruppe&post_type=sgnl_person`, { waitUntil: 'networkidle' });
+      /Trainerteam/.test(await page.content()) && /Vorstand/.test(await page.content()) ? ok('Gruppen: Trainerteam und Vorstand') : fail('Gruppen fehlen');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-gruppen.png'), fullPage: true });
     }
     // Mannschaften-Übersicht: Bildauswahl im Editor
     {
