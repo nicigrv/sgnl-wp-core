@@ -396,6 +396,75 @@ update_option( SGNL_TRAINING_OPTION, $td );
 sgnl_training_store( array_merge( $td, array( 'note' => 'In den Ferien kein Training.' ) ) );
 t_eq( count( (array) get_option( 'sgnl_training_history' ) ), 1, 'Vorheriger Stand wird aufbewahrt' );
 t_has( sgnl_training_render( array() ), 'In den Ferien kein Training.', 'Hinweis unter dem Plan' );
+
+/* =========================================================================
+ * Personen und Gruppen (Übernahme aus Trainingszeiten und Team-Karten)
+ * ====================================================================== */
+t_section( 'Personen' );
+$vorstand = wp_insert_post( array(
+	'post_type'    => 'page',
+	'post_status'  => 'publish',
+	'post_title'   => 'Vorstand',
+	'post_parent'  => $ueber,
+	'post_content' => $team_grid( array(
+		str_replace( "<!-- /wp:heading --></div>", "<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>Kassenwartin</p>\n<!-- /wp:paragraph --></div>", $card( $imgs[0], 'Erika Muster' ) ),
+		"<!-- wp:group -->\n<div class=\"wp-block-group\"><!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\">Max Vorsitz</h3>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>1. Vorsitzender</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button {\"className\":\"is-style-sgnl-mail\"} -->\n<div class=\"wp-block-button is-style-sgnl-mail\"><a class=\"wp-block-button__link wp-element-button\" href=\"mailto:max@example.org\">E-Mail</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons --></div>\n<!-- /wp:group -->",
+		"<!-- wp:group -->\n<div class=\"wp-block-group\"><!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\">Vorname Nachname</h3>\n<!-- /wp:heading --></div>\n<!-- /wp:group -->",
+	) ),
+) );
+$vor_inhalt = get_post( $vorstand )->post_content;
+delete_option( 'sgnl_people_version' );
+delete_option( SGNL_TRAINING_OPTION );
+update_option( SGNL_TRAINING_OPTION, sgnl_training_defaults(), false );
+$plan_vorher = sgnl_training_render( array( 'view' => 'days' ) );
+$mig = sgnl_people_migrate();
+t_ok( $mig['personen'] >= 12, 'Übungsleiter und Karten als Personen übernommen (' . $mig['personen'] . ')' );
+t_ok( is_array( get_option( 'sgnl_people_backup' ) ) && ! empty( get_option( 'sgnl_people_backup' )['training'] ), 'Vorher gesichert' );
+$g1 = sgnl_people_group_by_name( '1. Mannschaft' );
+t_ok( $g1 && 'training' === $g1->art && '' !== $g1->farbe, '„1. Mannschaft“ ist Trainingsgruppe mit Farbe' );
+$gt = sgnl_people_group_by_name( 'Trainerteam' );
+t_ok( $gt && 'team' === $gt->art && $gt->auto, '„Trainerteam“ enthält automatisch alle Trainer' );
+$gv = sgnl_people_group_by_name( 'Vorstand' );
+t_ok( $gv && 'team' === $gv->art, '„Vorstand“ als Team' );
+t_eq( sgnl_people_group_by_name( 'Bambinis' ), null, 'Seite „Bambinis“ legt keine zweite Gruppe neben „Bambini“ an' );
+$christel = sgnl_people_find( 'christel mörstedt' );
+t_ok( $christel > 0, 'Person „Christel Mörstedt“ angelegt' );
+$cg = wp_get_object_terms( $christel, 'sgnl_gruppe', array( 'fields' => 'names' ) );
+t_ok( in_array( '1. Mannschaft', $cg, true ) && in_array( '2. Mannschaft', $cg, true ) && in_array( 'Athletiktraining', $cg, true ), 'Christel ist in ihren Trainingsgruppen' );
+t_ok( in_array( $christel, wp_list_pluck( sgnl_people_in_group( 'Trainerteam' ), 'ID' ), true ), '… und damit automatisch im Trainerteam' );
+t_eq( (int) get_post_thumbnail_id( $christel ), (int) $imgs[2], 'Foto aus der Team-Karte übernommen' );
+$erika = sgnl_person_data( sgnl_people_find( 'Erika Muster' ) );
+t_eq( $erika['rolle'] . '|' . implode( ',', $erika['gruppen'] ), 'Kassenwartin|Vorstand', 'Karte vom Vorstand: Aufgabe und Gruppe' );
+t_eq( sgnl_person_data( sgnl_people_find( 'Max Vorsitz' ) )['email'], 'max@example.org', 'E-Mail aus dem Mail-Knopf' );
+t_eq( sgnl_people_find( 'Vorname Nachname' ), 0, 'Platzhalter aus der Vorlage wird ignoriert' );
+t_eq( get_post( $vorstand )->post_content, $vor_inhalt, 'Seite selbst bleibt unverändert' );
+$td2 = sgnl_training_get();
+t_ok( ! empty( $td2['sessions'][0]['group_id'] ) && ! empty( $td2['sessions'][0]['trainer_ids'] ), 'Trainingszeiten zeigen jetzt auf Gruppen und Personen' );
+t_eq( sgnl_training_render( array( 'view' => 'days' ) ), $plan_vorher, 'Trainingsplan sieht genau gleich aus wie vorher' );
+$anzahl = count( sgnl_people_all() );
+sgnl_people_migrate( true );
+t_eq( count( sgnl_people_all() ), $anzahl, 'Erneute Übernahme legt nichts doppelt an' );
+// Umbenennen wirkt sofort im Trainingsplan
+wp_update_post( array( 'ID' => $christel, 'post_title' => 'Christel M. Test' ) );
+sgnl_training_refresh_names();
+t_has( sgnl_training_render( array() ), 'Christel M. Test', 'Neuer Name steht im Trainingsplan' );
+wp_update_post( array( 'ID' => $christel, 'post_title' => 'Christel Mörstedt' ) );
+sgnl_training_refresh_names();
+// Speichern aus der Maske: Gruppe per Auswahl, Übungsleiter per Haken, Namen ohne Person bleiben erhalten
+$uschi = sgnl_people_find( 'Uschi Bischer' );
+$neu   = sgnl_training_sanitize( array( 'sessions' => array( array( 'day' => 2, 'start' => '18:00', 'end' => '19:00', 'group_id' => $g1->term_id, 'group' => '', 'trainer_ids' => array( 0, $uschi, $christel ), 'trainers_rest' => 'Gast Trainer' ) ) ) );
+t_eq( $neu['sessions'][0]['group'], '1. Mannschaft', 'Gruppe aus der Auswahl' );
+t_eq( $neu['sessions'][0]['trainers'], "Uschi Bischer\nChristel Mörstedt\nGast Trainer", 'Übungsleiter aus Personen + Name ohne Person' );
+// Block „Personen“
+$pb = sgnl_people_render( array( 'group' => $gv->slug ) );
+t_has( $pb, 'Erika Muster', 'Block zeigt die Personen der Gruppe' );
+t_has( $pb, 'Kassenwartin', '… mit Aufgabe' );
+t_has( $pb, 'mailto:', '… und E-Mail-Knopf' );
+t_has( $pb, 'sgnl-team', '… im Aussehen der Team-Karten' );
+$pt = sgnl_people_render( array( 'group' => $gt->slug ) );
+t_has( $pt, 'Christel Mörstedt', 'Trainerteam zeigt automatisch die Trainer' );
+t_not( $pt, 'Erika Muster', '… aber nicht den Vorstand' );
+t_has( sgnl_teams_render( $teams ), 'Trainer:', 'Mannschafts-Kacheln nennen weiter die Trainer' );
 wp_update_nav_menu_item( $menu, 0, array( 'menu-item-object-id' => $teams, 'menu-item-object' => 'page', 'menu-item-type' => 'post_type', 'menu-item-status' => 'publish' ) );
 // Bringt die Installation (z. B. die Startseite des Themes) schon eine Seite mit dem Block mit,
 // diese für den Anlegetest kurz auf Entwurf setzen und danach wiederherstellen

@@ -72,7 +72,53 @@ function sgnl_training_get() {
 	}
 	$d['sessions'] = array_values( array_filter( (array) $d['sessions'], 'is_array' ) );
 	$d['groups']   = is_array( $d['groups'] ?? null ) ? $d['groups'] : array();
+	return sgnl_training_resolve( $d );
+}
+
+/**
+ * Gruppen- und Übungsleiternamen aus „Personen“ übernehmen (group_id, trainer_ids).
+ * Ohne Zuordnung bleiben die gespeicherten Texte stehen – alte Daten funktionieren weiter.
+ *
+ * @param array $d Trainingszeiten.
+ * @return array
+ */
+function sgnl_training_resolve( $d ) {
+	foreach ( $d['sessions'] as &$s ) {
+		if ( ! empty( $s['group_id'] ) ) {
+			$t = get_term( (int) $s['group_id'], 'sgnl_gruppe' );
+			if ( $t && ! is_wp_error( $t ) ) {
+				$s['group'] = html_entity_decode( $t->name, ENT_QUOTES, 'UTF-8' );
+			}
+		}
+		if ( ! empty( $s['trainer_ids'] ) && is_array( $s['trainer_ids'] ) ) {
+			$names = array();
+			foreach ( $s['trainer_ids'] as $pid ) {
+				$p = get_post( (int) $pid );
+				if ( $p && 'sgnl_person' === $p->post_type && 'trash' !== $p->post_status ) {
+					$names[] = html_entity_decode( get_the_title( $p ), ENT_QUOTES, 'UTF-8' );
+				}
+			}
+			if ( ! empty( $s['trainers_rest'] ) ) {
+				$names = array_merge( $names, array_filter( explode( "\n", (string) $s['trainers_rest'] ) ) );
+			}
+			$s['trainers'] = implode( "\n", $names );
+		}
+	}
+	unset( $s );
 	return $d;
+}
+
+/** Nach Umbenennen einer Gruppe oder Person: gespeicherte Namen aktualisieren (ohne Verlaufseintrag) */
+function sgnl_training_refresh_names() {
+	$raw = get_option( SGNL_TRAINING_OPTION, null );
+	if ( ! is_array( $raw ) || empty( $raw['sessions'] ) ) {
+		return;
+	}
+	$neu = sgnl_training_resolve( array_merge( array( 'groups' => array() ), $raw ) );
+	if ( $neu['sessions'] !== $raw['sessions'] ) {
+		$raw['sessions'] = $neu['sessions'];
+		update_option( SGNL_TRAINING_OPTION, $raw, false );
+	}
 }
 
 /**
@@ -109,6 +155,34 @@ function sgnl_training_sanitize( $in ) {
 			'season'   => sanitize_text_field( (string) ( $s['season'] ?? '' ) ),
 			'_i'       => (int) $i,
 		);
+		// Auswahl aus „Personen“: Gruppe (Trainingsgruppe) und Übungsleiter (Personen)
+		$gid = (int) ( $s['group_id'] ?? 0 );
+		if ( $gid ) {
+			$t = get_term( $gid, 'sgnl_gruppe' );
+			if ( $t && ! is_wp_error( $t ) ) {
+				$row['group_id'] = $gid;
+				$row['group']    = html_entity_decode( $t->name, ENT_QUOTES, 'UTF-8' );
+			}
+		}
+		if ( isset( $s['trainer_ids'] ) ) {
+			$ids = array();
+			foreach ( (array) $s['trainer_ids'] as $pid ) {
+				$p = get_post( (int) $pid );
+				if ( $p && 'sgnl_person' === $p->post_type ) {
+					$ids[] = (int) $p->ID;
+				}
+			}
+			$row['trainer_ids'] = array_values( array_unique( $ids ) );
+			$namen              = array_map( function ( $id ) {
+				return html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' );
+			}, $row['trainer_ids'] );
+			// Namen ohne Person (alte Daten) bleiben erhalten
+			$rest = array_filter( array_map( 'sanitize_text_field', preg_split( '/[\r\n]+/', (string) ( $s['trainers_rest'] ?? '' ) ) ) );
+			$row['trainers'] = implode( "\n", array_merge( $namen, $rest ) );
+			if ( $rest ) {
+				$row['trainers_rest'] = implode( "\n", $rest );
+			}
+		}
 		if ( '' === $row['group'] && '' === $row['start'] ) {
 			continue; // leere Zeile
 		}
@@ -145,15 +219,25 @@ function sgnl_training_groups( $data ) {
 		}
 	}
 	$first = array_flip( $names );
-	usort( $names, function ( $a, $b ) use ( $first ) {
+	// Eingestellte Gruppen (Personen → Gruppen): Reihenfolge und Farbe von dort
+	$terms = array();
+	if ( function_exists( 'sgnl_people_groups' ) ) {
+		foreach ( sgnl_people_groups( 'training' ) as $t ) {
+			$terms[ sgnl_training_key( $t->name ) ] = $t;
+		}
+	}
+	usort( $names, function ( $a, $b ) use ( $first, $terms ) {
+		$ta = $terms[ sgnl_training_key( $a ) ] ?? null;
+		$tb = $terms[ sgnl_training_key( $b ) ] ?? null;
 		$na = preg_match( '/^(\d+)\.\s*Mannschaft$/u', $a, $ma ) ? (int) $ma[1] : 99;
 		$nb = preg_match( '/^(\d+)\.\s*Mannschaft$/u', $b, $mb ) ? (int) $mb[1] : 99;
-		return array( $na, $first[ $a ] ) <=> array( $nb, $first[ $b ] );
+		return array( $ta ? $ta->reihenfolge : 100000, $na, $first[ $a ] ) <=> array( $tb ? $tb->reihenfolge : 100000, $nb, $first[ $b ] );
 	} );
 	$pal = sgnl_training_palette();
 	$out = array();
 	foreach ( $names as $i => $n ) {
-		$out[ $n ] = $data['groups'][ $n ]['color'] ?? $pal[ $i % count( $pal ) ];
+		$t         = $terms[ sgnl_training_key( $n ) ] ?? null;
+		$out[ $n ] = ( $t && $t->farbe ) ? $t->farbe : ( $data['groups'][ $n ]['color'] ?? $pal[ $i % count( $pal ) ] );
 	}
 	return $out;
 }
@@ -417,7 +501,18 @@ function sgnl_training_admin_page() {
 	$url    = sgnl_training_page_url();
 	wp_enqueue_style( 'sgnl-training-admin', SGNL_CORE_URL . 'assets/training-admin.css', array(), sgnl_core_ver( 'assets/training-admin.css' ) );
 	wp_enqueue_script( 'sgnl-training-admin', SGNL_CORE_URL . 'assets/training-admin.js', array(), sgnl_core_ver( 'assets/training-admin.js' ), true );
-	$row = function ( $i, $s ) use ( $days ) {
+	$tgroups = function_exists( 'sgnl_people_groups' ) ? sgnl_people_groups( 'training' ) : array();
+	$people  = function_exists( 'sgnl_people_all' ) ? array_values( array_filter( sgnl_people_all(), function ( $p ) {
+		return 'publish' === $p->post_status;
+	} ) ) : array();
+	// Personen je Trainingsgruppe (zum Vorsortieren der Auswahl)
+	$in_group = array();
+	foreach ( $people as $p ) {
+		foreach ( wp_get_object_terms( $p->ID, 'sgnl_gruppe', array( 'fields' => 'ids' ) ) as $tid ) {
+			$in_group[ (int) $tid ][] = (int) $p->ID;
+		}
+	}
+	$row = function ( $i, $s ) use ( $days, $tgroups, $people, $in_group ) {
 		ob_start();
 		?>
 		<tr class="sgnl-ta__row">
@@ -430,9 +525,68 @@ function sgnl_training_admin_page() {
 			<td class="sgnl-ta__time"><input type="text" inputmode="numeric" pattern="[0-9]{1,2}([:.][0-9]{2})?" placeholder="16:00" maxlength="5" class="sgnl-ta__hm" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][start]" value="<?php echo esc_attr( $s['start'] ?? '' ); ?>" aria-label="<?php esc_attr_e( 'Beginn', 'sgnl-core' ); ?>">
 				<span>–</span><input type="text" inputmode="numeric" pattern="[0-9]{1,2}([:.][0-9]{2})?" placeholder="17:00" maxlength="5" class="sgnl-ta__hm" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][end]" value="<?php echo esc_attr( $s['end'] ?? '' ); ?>" aria-label="<?php esc_attr_e( 'Ende', 'sgnl-core' ); ?>">
 				<input type="text" class="sgnl-ta__season" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][season]" value="<?php echo esc_attr( $s['season'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'Zusatz, z. B. Okt. – März', 'sgnl-core' ); ?>"></td>
-			<td><input type="text" list="sgnl-ta-groups" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][group]" value="<?php echo esc_attr( $s['group'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'z. B. 1. Mannschaft', 'sgnl-core' ); ?>" aria-label="<?php esc_attr_e( 'Gruppe', 'sgnl-core' ); ?>"></td>
+			<td><?php
+				$gid    = (int) ( $s['group_id'] ?? 0 );
+				$gname  = (string) ( $s['group'] ?? '' );
+				$match  = null;
+				foreach ( $tgroups as $tg ) {
+					if ( $gid ? (int) $tg->term_id === $gid : ( '' !== $gname && sgnl_training_key( $tg->name ) === sgnl_training_key( $gname ) ) ) {
+						$match = $tg;
+					}
+				}
+				?>
+				<select name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][group_id]" class="sgnl-ta__group" aria-label="<?php esc_attr_e( 'Gruppe', 'sgnl-core' ); ?>">
+					<option value=""><?php esc_html_e( '– Gruppe wählen –', 'sgnl-core' ); ?></option>
+					<?php foreach ( $tgroups as $tg ) : ?>
+						<option value="<?php echo (int) $tg->term_id; ?>"<?php selected( $match && (int) $match->term_id === (int) $tg->term_id ); ?>><?php echo esc_html( $tg->name ); ?></option>
+					<?php endforeach; ?>
+					<?php if ( ! $match && '' !== $gname ) : ?>
+						<option value="" selected><?php echo esc_html( $gname . ' ' . __( '(nicht in den Gruppen)', 'sgnl-core' ) ); ?></option>
+					<?php endif; ?>
+				</select>
+				<input type="hidden" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][group]" value="<?php echo esc_attr( $match ? '' : $gname ); ?>"></td>
 			<td><input type="text" list="sgnl-ta-places" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][place]" value="<?php echo esc_attr( $s['place'] ?? '' ); ?>" aria-label="<?php esc_attr_e( 'Ort', 'sgnl-core' ); ?>"></td>
-			<td><textarea rows="<?php echo (int) max( 2, 1 + substr_count( (string) ( $s['trainers'] ?? '' ), "\n" ) ); ?>" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][trainers]" placeholder="<?php esc_attr_e( 'Ein Name pro Zeile', 'sgnl-core' ); ?>" aria-label="<?php esc_attr_e( 'Übungsleiter', 'sgnl-core' ); ?>"><?php echo esc_textarea( $s['trainers'] ?? '' ); ?></textarea></td>
+			<td><?php
+				$sel = array_map( 'intval', (array) ( $s['trainer_ids'] ?? array() ) );
+				// Ohne Zuordnung (alte Daten): Namen den Personen zuordnen, soweit möglich
+				$rest = array(); // Namen ohne Person – bleiben als Text erhalten
+				if ( ! $sel && ! empty( $s['trainers'] ) && function_exists( 'sgnl_people_find' ) ) {
+					foreach ( array_filter( explode( "\n", (string) $s['trainers'] ) ) as $n ) {
+						$pid = sgnl_people_find( $n );
+						if ( $pid ) {
+							$sel[] = $pid;
+						} else {
+							$rest[] = $n;
+						}
+					}
+				}
+				$erst = $match ? ( $in_group[ (int) $match->term_id ] ?? array() ) : array();
+				$liste = $people;
+				usort( $liste, function ( $a, $b ) use ( $erst ) {
+					return array( in_array( (int) $a->ID, $erst, true ) ? 0 : 1, $a->menu_order, $a->post_title ) <=> array( in_array( (int) $b->ID, $erst, true ) ? 0 : 1, $b->menu_order, $b->post_title );
+				} );
+				$namen = array();
+				foreach ( $people as $p ) {
+					if ( in_array( (int) $p->ID, $sel, true ) ) {
+						$namen[] = $p->post_title;
+					}
+				}
+				?>
+				<details class="sgnl-ta__tr">
+					<summary data-leer="<?php esc_attr_e( 'Übungsleiter wählen', 'sgnl-core' ); ?>"><?php echo esc_html( $namen ? implode( ', ', $namen ) : __( 'Übungsleiter wählen', 'sgnl-core' ) ); ?></summary>
+					<div class="sgnl-ta__trlist">
+						<input type="hidden" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][trainer_ids][]" value="0">
+						<?php if ( $rest ) : ?>
+							<input type="hidden" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][trainers_rest]" value="<?php echo esc_attr( implode( "\n", $rest ) ); ?>">
+							<p class="sgnl-ta__rest"><?php echo esc_html( sprintf( __( 'Ohne Person: %s', 'sgnl-core' ), implode( ', ', $rest ) ) ); ?></p>
+						<?php endif; ?>
+						<?php foreach ( $liste as $p ) : ?>
+							<label<?php echo in_array( (int) $p->ID, $erst, true ) ? ' class="is-gruppe"' : ''; ?>><input type="checkbox" name="sgnl_training[sessions][<?php echo esc_attr( $i ); ?>][trainer_ids][]" value="<?php echo (int) $p->ID; ?>"<?php checked( in_array( (int) $p->ID, $sel, true ) ); ?>> <?php echo esc_html( $p->post_title ); ?></label>
+						<?php endforeach; ?>
+						<?php if ( ! $people ) : ?><em><?php esc_html_e( 'Noch keine Personen angelegt.', 'sgnl-core' ); ?></em><?php endif; ?>
+						<a class="sgnl-ta__neu" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=sgnl_person' ) ); ?>" target="_blank"><?php esc_html_e( '+ Neue Person anlegen', 'sgnl-core' ); ?></a>
+					</div>
+				</details></td>
 			<td class="sgnl-ta__actions">
 				<button type="button" class="button-link" data-act="copy" title="<?php esc_attr_e( 'Zeile duplizieren', 'sgnl-core' ); ?>"><span class="dashicons dashicons-admin-page"></span></button>
 				<button type="button" class="button-link sgnl-ta__del" data-act="del" title="<?php esc_attr_e( 'Zeile löschen', 'sgnl-core' ); ?>"><span class="dashicons dashicons-trash"></span></button>
@@ -479,17 +633,19 @@ function sgnl_training_admin_page() {
 				</tbody>
 			</table>
 			<template id="sgnl-ta-template"><?php echo $row( '__i__', array( 'day' => 1, 'place' => $places[0] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?></template>
-			<datalist id="sgnl-ta-groups"><?php foreach ( array_keys( $groups ) as $g ) { echo '<option value="' . esc_attr( $g ) . '">'; } ?></datalist>
 			<datalist id="sgnl-ta-places"><?php foreach ( $places as $p ) { echo '<option value="' . esc_attr( $p ) . '">'; } ?></datalist>
 			<p><button type="button" class="button" id="sgnl-ta-add"><span class="dashicons dashicons-plus-alt2"></span> <?php esc_html_e( 'Trainingszeit hinzufügen', 'sgnl-core' ); ?></button></p>
 
-			<h2><?php esc_html_e( 'Farben der Gruppen', 'sgnl-core' ); ?></h2>
-			<div class="sgnl-ta__colors">
-				<?php foreach ( $groups as $g => $col ) : ?>
-					<label><input type="color" name="sgnl_training[groups][<?php echo esc_attr( $g ); ?>][color]" value="<?php echo esc_attr( $col ); ?>"> <?php echo esc_html( $g ); ?></label>
-				<?php endforeach; ?>
-			</div>
-			<p class="description"><?php esc_html_e( 'Neue Gruppen bekommen automatisch eine Farbe; nach dem Speichern kannst du sie hier ändern.', 'sgnl-core' ); ?></p>
+			<p class="description sgnl-ta__hint"><?php
+				printf(
+					/* translators: %s: Link */
+					esc_html__( 'Gruppen, Farben und Reihenfolge stellst du unter %s ein, die Übungsleiter unter „Personen“.', 'sgnl-core' ),
+					'<a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=sgnl_gruppe&post_type=sgnl_person' ) ) . '">' . esc_html__( 'Personen → Gruppen', 'sgnl-core' ) . '</a>'
+				);
+				?></p>
+			<?php foreach ( $data['groups'] as $gname => $gval ) : // alte Farben unverändert mitspeichern ?>
+				<input type="hidden" name="sgnl_training[groups][<?php echo esc_attr( $gname ); ?>][color]" value="<?php echo esc_attr( $gval['color'] ?? '' ); ?>">
+			<?php endforeach; ?>
 
 			<p class="submit"><button type="submit" class="button button-primary button-hero"><?php esc_html_e( 'Trainingszeiten speichern', 'sgnl-core' ); ?></button></p>
 		</form>

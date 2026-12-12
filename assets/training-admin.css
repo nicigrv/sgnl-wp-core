@@ -29,3 +29,18 @@
 	.sgnl-ta__drag { display: none; }
 	.sgnl-ta__time, .sgnl-ta__table td:nth-child(6) { grid-column: 1 / -1; }
 }
+
+/* Übungsleiter aus „Personen“ ankreuzen */
+.sgnl-ta__group { width: 100%; min-width: 11em; }
+.sgnl-ta__tr { position: relative; min-width: 13em; }
+.sgnl-ta__tr > summary { cursor: pointer; list-style: none; padding: 5px 26px 5px 9px; border: 1px solid #8c8f94; border-radius: 4px; background: #fff; line-height: 1.4; position: relative; }
+.sgnl-ta__tr > summary::-webkit-details-marker { display: none; }
+.sgnl-ta__tr > summary::after { content: "\25BE"; position: absolute; right: 9px; top: 5px; color: #50575e; }
+.sgnl-ta__tr.is-leer > summary { color: #787c82; font-style: italic; }
+.sgnl-ta__trlist { position: absolute; z-index: 30; left: 0; top: calc(100% + 4px); min-width: 100%; max-height: 300px; overflow: auto; background: #fff; border: 1px solid #c3c4c7; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px 4px; }
+.sgnl-ta__trlist label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+.sgnl-ta__trlist label:hover { background: #f0f6fc; }
+.sgnl-ta__trlist label.is-gruppe { font-weight: 600; }
+.sgnl-ta__neu { display: block; margin: 6px 8px 2px; padding-top: 6px; border-top: 1px solid #f0f0f1; }
+.sgnl-ta__rest { margin: 4px 8px; color: #996800; font-size: 12px; }
+.sgnl-ta__hint { margin-top: 1.5em; }

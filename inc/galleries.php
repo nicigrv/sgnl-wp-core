@@ -333,6 +333,13 @@ function sgnl_teams_render( $parent, $align = null, $opts = array() ) {
 			'sizes'   => '(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 420px',
 		) ) : '';
 		$meta = '';
+		if ( function_exists( 'sgnl_people_in_group' ) ) {
+			$pg           = sgnl_people_group_similar( html_entity_decode( get_the_title( $kid ), ENT_QUOTES, 'UTF-8' ) );
+			$aus_personen = $pg ? wp_list_pluck( sgnl_people_in_group( $pg ), 'post_title' ) : array();
+			if ( $aus_personen ) {
+				$info['trainers'] = $aus_personen;
+			}
+		}
 		if ( $info['trainers'] ) {
 			$names = array_slice( $info['trainers'], 0, 3 );
 			$meta  = __( 'Trainer:', 'sgnl-core' ) . ' ' . implode( ', ', $names ) . ( count( $info['trainers'] ) > 3 ? ' …' : '' );
