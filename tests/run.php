@@ -466,6 +466,28 @@ t_has( $pb, 'sgnl-team', '… im Aussehen der Team-Karten' );
 $pt = sgnl_people_render( array( 'group' => $gt->slug ) );
 t_has( $pt, 'Christel Mörstedt', 'Trainerteam zeigt automatisch die Trainer' );
 t_not( $pt, 'Erika Muster', '… aber nicht den Vorstand' );
+// Doppelfunktion: Vorstand + Trainer – Aufgabe je Gruppe, E-Mail nur beim Vorstand
+$doppel = sgnl_people_ensure( 'Doppel Funktion', array( 'rolle' => 'Jugendsprecher', 'email' => 'doppel@example.org' ), array( (int) $gv->term_id, (int) sgnl_people_group_by_name( 'Bambini' )->term_id ) );
+$gv = sgnl_people_group_by_name( 'Vorstand' );
+$gt = sgnl_people_group_by_name( 'Trainerteam' );
+t_eq( sgnl_person_role( $doppel, $gv ), 'Jugendsprecher', 'Doppelfunktion: im Vorstand die allgemeine Aufgabe' );
+t_eq( sgnl_person_role( $doppel, $gt ), 'Trainer/in · Bambini', '… im Trainerteam nicht „Jugendsprecher“, sondern Trainer/in mit Gruppe' );
+t_eq( sgnl_person_role( $christel, sgnl_people_group_by_name( '1. Mannschaft' ) ), 'Trainer/in', 'Nur Trainerin: Trainer/in' );
+update_post_meta( $doppel, '_sgnl_p_rollen', array( (int) $gt->term_id => 'Schwimmschule Bambini' ) );
+t_eq( sgnl_person_role( $doppel, $gt ), 'Schwimmschule Bambini', 'Eigene Aufgabe fürs Trainerteam' );
+t_eq( sgnl_person_role( $doppel, $gv ), 'Jugendsprecher', '… Vorstand bleibt' );
+$pv2 = sgnl_people_render( array( 'group' => $gv->slug ) );
+$pt2 = sgnl_people_render( array( 'group' => $gt->slug ) );
+t_has( $pv2, 'Jugendsprecher', 'Vorstandsübersicht zeigt Aufgabe A' );
+t_has( $pt2, 'Schwimmschule Bambini', 'Trainerübersicht zeigt Aufgabe B' );
+t_not( $pt2, 'Jugendsprecher', '… und nicht Aufgabe A' );
+t_ok( $gv->mail && ! $gt->mail && ! sgnl_people_group_by_name( 'Bambini' )->mail, 'E-Mail-Knopf: Vorstand ja, Trainerteam und Trainingsgruppen nein' );
+t_not( $pt2, 'mailto:', 'Trainerübersicht ohne E-Mail-Knöpfe' );
+t_not( sgnl_people_render( array( 'group' => 'bambini' ) ), 'mailto:', 'Trainingsgruppe ohne E-Mail-Knöpfe' );
+update_term_meta( $gt->term_id, 'mail', '1' );
+t_has( sgnl_people_render( array( 'group' => $gt->slug ) ), 'mailto:', 'Einstellbar je Gruppe' );
+update_term_meta( $gt->term_id, 'mail', '0' );
+wp_delete_post( $doppel, true );
 t_has( sgnl_teams_render( $teams ), 'Trainer:', 'Mannschafts-Kacheln nennen weiter die Trainer' );
 wp_update_nav_menu_item( $menu, 0, array( 'menu-item-object-id' => $teams, 'menu-item-object' => 'page', 'menu-item-type' => 'post_type', 'menu-item-status' => 'publish' ) );
 // Bringt die Installation (z. B. die Startseite des Themes) schon eine Seite mit dem Block mit,
