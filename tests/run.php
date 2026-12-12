@@ -709,6 +709,114 @@ t_ok( ! sgnl_ann_insert_front(), 'Kein zweites Einfügen' );
 $urls[] = wp_make_link_relative( get_permalink( $anns[1] ) );
 
 /* =========================================================================
+ * Instagram (API simuliert)
+ * ====================================================================== */
+t_section( 'Instagram' );
+$GLOBALS['sgnl_t_ig'] = array(
+	'fail'    => false,
+	'refresh' => 0,
+	'bilder'  => 0,
+	'media'   => array(
+		array( 'id' => '1801', 'media_type' => 'IMAGE', 'media_url' => 'https://scontent.cdninstagram.com/v/1801.jpg?x=1', 'permalink' => 'https://www.instagram.com/p/AAA1/', 'caption' => 'Super Wettkampf in Mannheim! #sgneptun', 'timestamp' => '2026-12-10T15:00:00+0000' ),
+		array( 'id' => '1802', 'media_type' => 'VIDEO', 'media_url' => 'https://scontent.cdninstagram.com/v/1802.mp4', 'thumbnail_url' => 'https://scontent.cdninstagram.com/v/1802t.jpg', 'permalink' => 'https://www.instagram.com/reel/AAA2/', 'caption' => '', 'timestamp' => '2026-12-08T10:00:00+0000' ),
+		array( 'id' => '1803', 'media_type' => 'CAROUSEL_ALBUM', 'media_url' => 'https://scontent.cdninstagram.com/v/1803.jpg', 'permalink' => 'https://www.instagram.com/p/AAA3/', 'caption' => 'Weihnachtsfeier <script>x</script>', 'timestamp' => '2026-12-01T10:00:00+0000' ),
+		array( 'id' => '1804', 'media_type' => 'IMAGE', 'media_url' => 'https://scontent.cdninstagram.com/v/1804.jpg', 'permalink' => 'https://evil.example/p/1/', 'caption' => 'fremder Link', 'timestamp' => '2026-11-01T10:00:00+0000' ),
+	),
+);
+add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
+	$antwort = function ( $code, $body ) {
+		return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+	};
+	$st = &$GLOBALS['sgnl_t_ig'];
+	if ( 0 === strpos( $url, 'https://scontent.cdninstagram.com/' ) ) {
+		$st['bilder']++;
+		$img = imagecreatetruecolor( 1080, 1080 );
+		imagefill( $img, 0, 0, imagecolorallocate( $img, 31, 68, 184 ) );
+		imagejpeg( $img, $args['filename'], 80 );
+		return array( 'headers' => array( 'content-type' => 'image/jpeg' ), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
+	}
+	if ( 0 !== strpos( $url, 'https://graph.instagram.com/' ) ) {
+		return $pre;
+	}
+	parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+	if ( $st['fail'] || ! in_array( $q['access_token'] ?? '', array( 'IGAAtesttoken0123456789abcdef', 'IGAAneuertoken0123456789abcdef' ), true ) ) {
+		return $antwort( 400, array( 'error' => array( 'message' => 'Invalid OAuth access token' ) ) );
+	}
+	if ( false !== strpos( $url, '/refresh_access_token' ) ) {
+		$st['refresh']++;
+		return $antwort( 200, array( 'access_token' => 'IGAAneuertoken0123456789abcdef', 'token_type' => 'bearer', 'expires_in' => 5184000 ) );
+	}
+	if ( preg_match( '#/me/media\?#', $url ) ) {
+		return $antwort( 200, array( 'data' => $st['media'] ) );
+	}
+	if ( preg_match( '#/me\?#', $url ) ) {
+		return $antwort( 200, array( 'user_id' => '1784', 'username' => 'sgneptun_test' ) );
+	}
+	return $antwort( 404, array() );
+}, 10, 3 );
+sgnl_insta_disconnect();
+wp_set_current_user( 0 );
+t_eq( sgnl_insta_render( array() ), '', 'Nicht verbunden: Besucher sehen nichts' );
+t_ok( is_wp_error( sgnl_insta_connect( 'kurz' ) ), 'Unsinniger Schlüssel wird abgelehnt' );
+t_ok( is_wp_error( sgnl_insta_connect( 'IGAAfalsch0123456789abcdefghij' ) ) && '' === sgnl_insta_settings()['token'], 'Falscher Schlüssel wird nicht gespeichert' );
+t_eq( sgnl_insta_connect( 'IGAAtesttoken0123456789abcdef' ), true, 'Verbinden mit gültigem Schlüssel' );
+$ig = sgnl_insta_settings();
+t_eq( $ig['username'], 'sgneptun_test', 'Kontoname übernommen' );
+$igp = sgnl_insta_posts();
+t_eq( implode( ',', wp_list_pluck( $igp, 'id' ) ), '1801,1802,1803', 'Beiträge geladen (fremder Link aussortiert)' );
+t_ok( in_array( $GLOBALS['wpdb']->get_var( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'sgnl_insta'" ), array( 'no', 'off' ), true ), 'Schlüssel wird nicht bei jedem Seitenaufruf geladen' );
+$igdir = sgnl_insta_dir();
+t_ok( file_exists( $igdir['path'] . '/1801.jpg' ) && file_exists( $igdir['path'] . '/1802.jpg' ), 'Bilder liegen auf dem eigenen Server' );
+t_ok( $igp[0]['w'] <= 720 && $igp[0]['w'] > 0, 'Bilder verkleinert (' . $igp[0]['w'] . ' px)' );
+$igr = sgnl_insta_render( array( 'anzahl' => 6 ) );
+t_has( $igr, $igdir['url'] . '/1801.jpg', 'Block zeigt das lokale Bild' );
+t_not( $igr, 'cdninstagram', 'Keine Bilder direkt von Instagram' );
+t_not( $igr, 'graph.instagram', '… und keine API-Adresse' );
+t_has( $igr, 'https://www.instagram.com/p/AAA1/', 'Bild verlinkt den Beitrag' );
+t_has( $igr, 'https://www.instagram.com/sgneptun_test/', 'Knopf „Folgen“ zum Profil' );
+t_has( $igr, 'Super Wettkampf in Mannheim!', 'Beschriftung als Alternativtext' );
+t_has( $igr, 'sgnl-insta__typ', 'Video/mehrere Bilder gekennzeichnet' );
+t_not( $igr, '<script>', 'Beschriftung wird entschärft' );
+t_ok( false === strpos( $igr, 'IGAA' ), 'Schlüssel taucht nirgends auf' );
+t_eq( substr_count( sgnl_insta_render( array( 'anzahl' => 2 ) ), '<li>' ), 2, 'Anzahl einstellbar' );
+t_not( sgnl_insta_render( array( 'kopf' => false ) ), 'sgnl-insta__kopf', 'Kopfzeile abschaltbar' );
+// Erneut laden: vorhandene Bilder werden nicht nochmal geholt, entfernte gelöscht
+$vorher = $GLOBALS['sgnl_t_ig']['bilder'];
+array_splice( $GLOBALS['sgnl_t_ig']['media'], 2, 1 ); // 1803 entfernt
+sgnl_insta_fetch();
+t_eq( $GLOBALS['sgnl_t_ig']['bilder'], $vorher, 'Vorhandene Bilder werden nicht erneut geladen' );
+t_ok( ! file_exists( $igdir['path'] . '/1803.jpg' ), 'Gelöschter Beitrag: Bild entfernt' );
+// Fehler: alte Beiträge bleiben
+$GLOBALS['sgnl_t_ig']['fail'] = true;
+t_ok( is_wp_error( sgnl_insta_fetch() ), 'API-Fehler wird gemeldet' );
+t_eq( count( sgnl_insta_posts() ), 2, '… die Beiträge bleiben stehen' );
+t_has( sgnl_insta_settings()['last_error'], 'Invalid', '… Fehler wird für die Einstellungen gemerkt' );
+$GLOBALS['sgnl_t_ig']['fail'] = false;
+// Schlüssel verlängern
+t_eq( sgnl_insta_maybe_refresh(), false, 'Frischer Schlüssel wird nicht verlängert' );
+sgnl_insta_save( array( 'token_set' => time() - 3 * DAY_IN_SECONDS, 'expires' => time() + 50 * DAY_IN_SECONDS ) );
+t_eq( sgnl_insta_maybe_refresh(), false, 'Noch lange gültig: nicht verlängern' );
+sgnl_insta_save( array( 'expires' => time() + 10 * DAY_IN_SECONDS, 'last_fetch' => 0 ) );
+do_action( 'sgnl_insta_cron' );
+$ig = sgnl_insta_settings();
+t_ok( 1 === $GLOBALS['sgnl_t_ig']['refresh'] && 'IGAAneuertoken0123456789abcdef' === $ig['token'] && $ig['expires'] > time() + 55 * DAY_IN_SECONDS, 'Läuft bald ab: automatisch verlängert' );
+t_ok( $ig['last_fetch'] > time() - 60 && '' === $ig['last_error'], 'Hintergrund-Lauf holt neue Beiträge' );
+sgnl_insta_schedule();
+t_ok( (bool) wp_next_scheduled( 'sgnl_insta_cron' ), 'Hintergrund-Lauf ist eingeplant' );
+wp_set_current_user( 1 );
+t_has( sgnl_insta_render( array() ), 'sgnl-insta__grid', 'Redakteure sehen den Feed' );
+// Trennen
+sgnl_insta_disconnect();
+t_ok( '' === sgnl_insta_settings()['token'] && ! sgnl_insta_posts() && ! file_exists( $igdir['path'] . '/1801.jpg' ), 'Trennen löscht Schlüssel, Beiträge und Bilder' );
+t_has( sgnl_insta_render( array() ), 'noch nicht verbunden', 'Redakteure sehen einen Hinweis' );
+sgnl_insta_schedule();
+t_ok( ! wp_next_scheduled( 'sgnl_insta_cron' ), '… und der Hintergrund-Lauf ist ausgeplant' );
+// Für den Browser-Test wieder verbinden und eine Seite mit dem Block anlegen
+sgnl_insta_connect( 'IGAAtesttoken0123456789abcdef' );
+$ig_page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Instagram Test', 'post_content' => "<!-- wp:heading {\"className\":\"is-style-sgnl-lane\"} -->\n<h2 class=\"wp-block-heading is-style-sgnl-lane\">Folge uns</h2>\n<!-- /wp:heading -->\n\n<!-- wp:sgnl/instagram {\"align\":\"wide\"} /-->" ) );
+$urls[]  = wp_make_link_relative( get_permalink( $ig_page ) );
+
+/* =========================================================================
  * Theme
  * ====================================================================== */
 t_section( 'Theme' );

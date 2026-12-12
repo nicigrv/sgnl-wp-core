@@ -1,0 +1,121 @@
+/* SG Neptun – Block „Instagram“ (Bilder liegen auf dem eigenen Server) */
+.sgnl-insta {
+	--ig-gap: clamp(.5rem, 1.2vw, .9rem);
+	--ig-radius: 14px;
+	margin-block: 0 2rem;
+}
+.sgnl-insta__kopf {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin-bottom: clamp(1rem, 2vw, 1.4rem);
+}
+.sgnl-insta__konto { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.sgnl-insta__logo {
+	display: inline-flex;
+	flex: none;
+	width: 52px;
+	height: 52px;
+	border-radius: 16px;
+	align-items: center;
+	justify-content: center;
+	color: #fff;
+	background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
+	box-shadow: 0 6px 18px rgba(214, 36, 159, .22);
+}
+.sgnl-insta__logo svg { width: 28px; height: 28px; }
+.sgnl-insta__name { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.sgnl-insta__name strong { color: var(--navy, #0B2A5B); font-size: 1.15rem; overflow-wrap: anywhere; }
+.sgnl-insta__name span { color: var(--muted, #5B6B83); font-size: .93rem; }
+.sgnl-insta__folgen.wp-element-button {
+	display: inline-flex;
+	align-items: center;
+	border-radius: 999px;
+	padding: .7em 1.35em;
+	background: var(--primary, #1F44B8);
+	color: #fff;
+	font-weight: 600;
+	font-size: .95rem;
+	text-decoration: none !important;
+	transition: background .2s, transform .2s;
+}
+.sgnl-insta__folgen.wp-element-button:hover { background: var(--navy, #0B2A5B); color: #fff; transform: translateY(-1px); }
+
+.sgnl-insta__grid {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: var(--ig-gap);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sgnl-insta--4 .sgnl-insta__grid,
+.sgnl-insta--8 .sgnl-insta__grid,
+.sgnl-insta--12 .sgnl-insta__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sgnl-insta--5 .sgnl-insta__grid,
+.sgnl-insta--10 .sgnl-insta__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 781px) {
+	.sgnl-insta .sgnl-insta__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.sgnl-insta--3 .sgnl-insta__grid, .sgnl-insta--9 .sgnl-insta__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.sgnl-insta__grid li { margin: 0; padding: 0; }
+.sgnl-insta__post {
+	position: relative;
+	display: block;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--ig-radius);
+	background: var(--water, #EEF5FA);
+	text-decoration: none !important;
+	isolation: isolate;
+}
+.sgnl-insta__post img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+}
+.sgnl-insta__post:hover img, .sgnl-insta__post:focus-visible img { transform: scale(1.05); }
+.sgnl-insta__post:focus-visible { outline: 3px solid var(--primary, #1F44B8); outline-offset: 3px; }
+.sgnl-insta__typ {
+	position: absolute;
+	top: .55rem;
+	right: .55rem;
+	z-index: 2;
+	width: 22px;
+	height: 22px;
+	color: #fff;
+	filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45));
+}
+.sgnl-insta__typ svg { width: 100%; height: 100%; display: block; }
+.sgnl-insta__info {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: .3rem;
+	padding: clamp(.7rem, 1.5vw, 1rem);
+	color: #fff;
+	background: linear-gradient(180deg, rgba(11, 42, 91, 0) 30%, rgba(11, 42, 91, .88) 100%);
+	opacity: 0;
+	transition: opacity .3s;
+}
+.sgnl-insta__post:hover .sgnl-insta__info, .sgnl-insta__post:focus-visible .sgnl-insta__info { opacity: 1; }
+.sgnl-insta__datum { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.sgnl-insta__text {
+	font-size: .88rem;
+	line-height: 1.35;
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+@media (hover: none) { .sgnl-insta__info { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sgnl-insta__post img, .sgnl-insta__info { transition: none; } }
+.sgnl-insta__leer { padding: 1rem 1.2rem; border: 1px dashed var(--line, #DCE6F0); border-radius: 12px; color: var(--muted, #5B6B83); }
+.sgnl-insta__leer span { font-size: .85em; }

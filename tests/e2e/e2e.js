@@ -41,6 +41,26 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
     await ctx.close();
   }
 
+  // --- Instagram: Bilder vom eigenen Server, keine Verbindung zu Instagram ---
+  console.log('== Instagram');
+  {
+    const ig = urls.find(u => /instagram-test/.test(u));
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const page = await ctx.newPage();
+    const fremd = [];
+    page.on('request', r => { if (/instagram\.com|cdninstagram|fbcdn|facebook/.test(new URL(r.url()).hostname)) fremd.push(r.url()); });
+    await page.goto(BASE + ig, { waitUntil: 'networkidle' });
+    const n = await page.$$eval('.sgnl-insta__post img', imgs => imgs.filter(i => i.complete && i.naturalWidth > 0).length);
+    n === 2 ? ok('Instagram: 2 Bilder geladen') : fail('Instagram: ' + n + ' Bilder');
+    fremd.length ? fail('Instagram: Verbindung zu ' + fremd[0]) : ok('Instagram: Besucher laden nichts von Instagram');
+    const href = await page.getAttribute('.sgnl-insta__post', 'target');
+    href === '_blank' ? ok('Instagram: Beitrag öffnet in neuem Fenster') : fail('Instagram: target ' + href);
+    await page.hover('.sgnl-insta__post');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, 'instagram-hover.png'), fullPage: false });
+    await ctx.close();
+  }
+
   // --- Team-Karten: mittig bzw. bündig mit der Überschrift ---
   console.log('== Mannschaften');
   {
@@ -162,6 +182,13 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
         return { total, bad, title: wp.data.select('core/editor').getEditedPostAttribute('title') };
       });
       res.bad.length ? fail(`Editor „${res.title}“: ungültige Blöcke ${res.bad.join(', ')}`) : ok(`Editor „${res.title}“: ${res.total} Blöcke gültig`);
+    }
+    // Instagram-Einstellungen
+    {
+      await page.goto(`${BASE}/wp-admin/options-general.php?page=sgnl-instagram`, { waitUntil: 'networkidle' });
+      const t = await page.content();
+      /@sgneptun_test/.test(t) && /Jetzt aktualisieren/.test(t) && !/IGAA/.test(t) ? ok('Einstellungen → Instagram: verbunden, Schlüssel verborgen') : fail('Einstellungen → Instagram');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-instagram.png'), fullPage: true });
     }
     // Trainingszeiten bearbeiten
     {
