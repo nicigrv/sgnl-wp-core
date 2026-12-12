@@ -838,7 +838,7 @@ t_ok( in_array( 'https://graph.facebook.com/v26.0/17841400000000001/media', $GLO
 sgnl_insta_save( array( 'token_set' => time() - 3 * DAY_IN_SECONDS ) );
 t_eq( sgnl_insta_maybe_refresh( true ), false, 'EAA: kein Verlängern nötig' );
 sgnl_insta_disconnect();
-t_eq( sgnl_insta_connect( 'EAAsystemnutzer0123456789abcdef', '1784 1400 0000 0001' ), true, 'EAA: Konto-ID von Hand (Leerzeichen egal)' );
+t_eq( sgnl_insta_connect( 'EAAsystemnutzer0123456789abcdef', '17841 40000 0000001' ), true, 'EAA: Konto-ID von Hand (Leerzeichen egal)' );
 sgnl_insta_disconnect();
 sgnl_insta_schedule();
 t_ok( ! wp_next_scheduled( 'sgnl_insta_cron' ), '… und der Hintergrund-Lauf ist ausgeplant' );
