@@ -414,11 +414,13 @@ $vorstand = wp_insert_post( array(
 ) );
 $vor_inhalt = get_post( $vorstand )->post_content;
 delete_option( 'sgnl_people_version' );
+delete_option( 'sgnl_people_backup' );
 delete_option( SGNL_TRAINING_OPTION );
 update_option( SGNL_TRAINING_OPTION, sgnl_training_defaults(), false );
 $plan_vorher = sgnl_training_render( array( 'view' => 'days' ) );
 $mig = sgnl_people_migrate();
-t_ok( $mig['personen'] >= 12, 'Übungsleiter und Karten als Personen übernommen (' . $mig['personen'] . ')' );
+$alle = wp_list_pluck( sgnl_people_all(), 'post_title' );
+t_ok( count( $alle ) >= 12 && in_array( 'Clara Klein', $alle, true ) && in_array( 'Anna Links', $alle, true ), 'Übungsleiter und Karten als Personen übernommen (' . count( $alle ) . ')' );
 t_ok( is_array( get_option( 'sgnl_people_backup' ) ) && ! empty( get_option( 'sgnl_people_backup' )['training'] ), 'Vorher gesichert' );
 $g1 = sgnl_people_group_by_name( '1. Mannschaft' );
 t_ok( $g1 && 'training' === $g1->art && '' !== $g1->farbe, '„1. Mannschaft“ ist Trainingsgruppe mit Farbe' );

@@ -333,7 +333,7 @@ function sgnl_teams_render( $parent, $align = null, $opts = array() ) {
 			'sizes'   => '(max-width: 640px) 100vw, (max-width: 1100px) 50vw, 420px',
 		) ) : '';
 		$meta = '';
-		if ( function_exists( 'sgnl_people_in_group' ) ) {
+		if ( ! $info['trainers'] && function_exists( 'sgnl_people_in_group' ) ) { // Karten auf der Seite gehen vor
 			$pg           = sgnl_people_group_similar( html_entity_decode( get_the_title( $kid ), ENT_QUOTES, 'UTF-8' ) );
 			$aus_personen = $pg ? wp_list_pluck( sgnl_people_in_group( $pg ), 'post_title' ) : array();
 			if ( $aus_personen ) {
