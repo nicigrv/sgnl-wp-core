@@ -735,10 +735,29 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 		imagejpeg( $img, $args['filename'], 80 );
 		return array( 'headers' => array( 'content-type' => 'image/jpeg' ), 'body' => '', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => $args['filename'] );
 	}
+	parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+	if ( 0 === strpos( $url, 'https://graph.facebook.com/' ) ) {
+		$st['fb'][] = preg_replace( '/\?.*/', '', $url );
+		if ( 'EAAsystemnutzer0123456789abcdef' !== ( $q['access_token'] ?? '' ) ) {
+			return $antwort( 400, array( 'error' => array( 'message' => 'Invalid OAuth access token' ) ) );
+		}
+		if ( preg_match( '#/me/assigned_instagram_accounts$#', preg_replace( '/\?.*/', '', $url ) ) ) {
+			return $antwort( 200, array( 'data' => array( array( 'id' => '17841400000000001' ) ) ) );
+		}
+		if ( preg_match( '#/me/#', $url ) ) {
+			return $antwort( 400, array( 'error' => array( 'message' => 'Unsupported get request' ) ) );
+		}
+		if ( preg_match( '#/17841400000000001/media\?#', $url ) ) {
+			return $antwort( 200, array( 'data' => $st['media'] ) );
+		}
+		if ( preg_match( '#/17841400000000001\?#', $url ) ) {
+			return $antwort( 200, array( 'id' => '17841400000000001', 'username' => 'sgneptun_test' ) );
+		}
+		return $antwort( 400, array( 'error' => array( 'message' => 'Unknown path' ) ) );
+	}
 	if ( 0 !== strpos( $url, 'https://graph.instagram.com/' ) ) {
 		return $pre;
 	}
-	parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
 	if ( $st['fail'] || ! in_array( $q['access_token'] ?? '', array( 'IGAAtesttoken0123456789abcdef', 'IGAAneuertoken0123456789abcdef' ), true ) ) {
 		return $antwort( 400, array( 'error' => array( 'message' => 'Invalid OAuth access token' ) ) );
 	}
@@ -809,6 +828,18 @@ t_has( sgnl_insta_render( array() ), 'sgnl-insta__grid', 'Redakteure sehen den F
 sgnl_insta_disconnect();
 t_ok( '' === sgnl_insta_settings()['token'] && ! sgnl_insta_posts() && ! file_exists( $igdir['path'] . '/1801.jpg' ), 'Trennen löscht Schlüssel, Beiträge und Bilder' );
 t_has( sgnl_insta_render( array() ), 'noch nicht verbunden', 'Redakteure sehen einen Hinweis' );
+// Neuere Meta-Apps: Systemnutzer-Schlüssel (EAA…) über graph.facebook.com
+t_ok( is_wp_error( sgnl_insta_connect( 'EAAfalsch0123456789abcdefghij' ) ), 'EAA: falscher Schlüssel wird abgelehnt' );
+t_eq( sgnl_insta_connect( 'EAAsystemnutzer0123456789abcdef' ), true, 'EAA: Systemnutzer-Schlüssel, Konto automatisch gefunden' );
+$ig = sgnl_insta_settings();
+t_eq( $ig['modus'] . '|' . $ig['ig_id'] . '|' . $ig['username'] . '|' . $ig['expires'], 'facebook|17841400000000001|sgneptun_test|0', 'EAA: Modus, Konto-ID, Name, läuft nicht ab' );
+t_eq( count( sgnl_insta_posts() ), 2, 'EAA: Beiträge geladen' );
+t_ok( in_array( 'https://graph.facebook.com/v26.0/17841400000000001/media', $GLOBALS['sgnl_t_ig']['fb'], true ), 'EAA: Beiträge über graph.facebook.com' );
+sgnl_insta_save( array( 'token_set' => time() - 3 * DAY_IN_SECONDS ) );
+t_eq( sgnl_insta_maybe_refresh( true ), false, 'EAA: kein Verlängern nötig' );
+sgnl_insta_disconnect();
+t_eq( sgnl_insta_connect( 'EAAsystemnutzer0123456789abcdef', '1784 1400 0000 0001' ), true, 'EAA: Konto-ID von Hand (Leerzeichen egal)' );
+sgnl_insta_disconnect();
 sgnl_insta_schedule();
 t_ok( ! wp_next_scheduled( 'sgnl_insta_cron' ), '… und der Hintergrund-Lauf ist ausgeplant' );
 // Für den Browser-Test wieder verbinden und eine Seite mit dem Block anlegen

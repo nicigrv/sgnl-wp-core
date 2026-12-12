@@ -16,9 +16,23 @@ const SGNL_INSTA_OPT   = 'sgnl_insta';
 const SGNL_INSTA_POSTS = 'sgnl_insta_posts';
 const SGNL_INSTA_MAX   = 12;
 
-/** API-Adresse (Version änderbar über Filter) */
-function sgnl_insta_api_base() {
-	return apply_filters( 'sgnl_insta_api_base', 'https://graph.instagram.com/v26.0' );
+/**
+ * API-Adresse (Version änderbar über Filter).
+ * „instagram“ = Instagram-Login (Schlüssel IGAA…, läuft nach 60 Tagen ab),
+ * „facebook“  = Unified Login / Systemnutzer / Facebook-Login (Schlüssel EAA…, über graph.facebook.com).
+ *
+ * @param string $modus instagram|facebook (leer = gespeicherter Modus).
+ */
+function sgnl_insta_api_base( $modus = '' ) {
+	$modus = '' !== $modus ? $modus : sgnl_insta_settings()['modus'];
+	return 'facebook' === $modus
+		? apply_filters( 'sgnl_insta_api_base_fb', 'https://graph.facebook.com/v26.0' )
+		: apply_filters( 'sgnl_insta_api_base', 'https://graph.instagram.com/v26.0' );
+}
+
+/** Art des Schlüssels am Anfang erkennen */
+function sgnl_insta_token_modus( $token ) {
+	return 0 === strpos( (string) $token, 'EAA' ) ? 'facebook' : 'instagram';
 }
 
 /**
@@ -30,6 +44,8 @@ function sgnl_insta_settings() {
 	$s = get_option( SGNL_INSTA_OPT, array() );
 	return wp_parse_args( is_array( $s ) ? $s : array(), array(
 		'token'       => '',
+		'modus'       => 'instagram',
+		'ig_id'       => '',
 		'token_set'   => 0,
 		'expires'     => 0,
 		'user_id'     => '',
@@ -54,13 +70,14 @@ function sgnl_insta_posts() {
 /**
  * GET an die Instagram-API.
  *
- * @param string $url  Voll oder Pfad (ab Basis).
- * @param array  $args Query.
+ * @param string $url   Voll oder Pfad (ab Basis).
+ * @param array  $args  Query.
+ * @param string $modus instagram|facebook (leer = gespeichert).
  * @return array|WP_Error
  */
-function sgnl_insta_get( $url, $args = array() ) {
+function sgnl_insta_get( $url, $args = array(), $modus = '' ) {
 	if ( 0 !== strpos( $url, 'https://' ) ) {
-		$url = sgnl_insta_api_base() . '/' . ltrim( $url, '/' );
+		$url = sgnl_insta_api_base( $modus ) . '/' . ltrim( $url, '/' );
 	}
 	$res = wp_remote_get( add_query_arg( array_map( 'rawurlencode', $args ), $url ), array( 'timeout' => 20 ) );
 	if ( is_wp_error( $res ) ) {
@@ -78,28 +95,70 @@ function sgnl_insta_get( $url, $args = array() ) {
 /**
  * Zugangsschlüssel speichern und prüfen.
  *
- * @param string $token Langlebiger Instagram-Zugangsschlüssel.
+ * @param string $token Zugangsschlüssel (IGAA… oder EAA…).
+ * @param string $ig_id Instagram-Konto-ID (nur EAA…; leer = automatisch suchen).
  * @return true|WP_Error
  */
-function sgnl_insta_connect( $token ) {
+function sgnl_insta_connect( $token, $ig_id = '' ) {
 	$token = trim( (string) $token );
+	$ig_id = preg_replace( '/\D/', '', (string) $ig_id );
 	if ( ! preg_match( '/^[A-Za-z0-9_\-.|]{20,}$/', $token ) ) {
 		return new WP_Error( 'sgnl_insta', __( 'Das sieht nicht nach einem Zugangsschlüssel aus.', 'sgnl-core' ) );
 	}
-	$me = sgnl_insta_get( 'me', array( 'fields' => 'user_id,username', 'access_token' => $token ) );
+	$modus = sgnl_insta_token_modus( $token );
+	if ( 'facebook' === $modus ) {
+		if ( '' === $ig_id ) {
+			$ig_id = sgnl_insta_find_account( $token );
+		}
+		if ( '' === $ig_id ) {
+			return new WP_Error( 'sgnl_insta', __( 'Das Instagram-Konto wurde nicht automatisch gefunden. Bitte die Instagram-Konto-ID eintragen (Business-Portfolio → Einstellungen → Konten → Instagram-Konten).', 'sgnl-core' ) );
+		}
+		$me = sgnl_insta_get( $ig_id, array( 'fields' => 'id,username', 'access_token' => $token ), 'facebook' );
+	} else {
+		$me = sgnl_insta_get( 'me', array( 'fields' => 'user_id,username', 'access_token' => $token ), 'instagram' );
+	}
 	if ( is_wp_error( $me ) ) {
 		return $me;
 	}
 	sgnl_insta_save( array(
 		'token'       => $token,
+		'modus'       => $modus,
+		'ig_id'       => 'facebook' === $modus ? $ig_id : '',
 		'token_set'   => time(),
-		'expires'     => time() + 60 * DAY_IN_SECONDS,
+		'expires'     => 'facebook' === $modus ? 0 : time() + 60 * DAY_IN_SECONDS,
 		'user_id'     => (string) ( $me['user_id'] ?? $me['id'] ?? '' ),
 		'username'    => (string) ( $me['username'] ?? '' ),
 		'last_error'  => '',
 		'error_since' => 0,
 	) );
 	return sgnl_insta_fetch();
+}
+
+/**
+ * Instagram-Konto zu einem EAA…-Schlüssel suchen (Facebook-Seiten bzw. zugewiesene Konten).
+ *
+ * @param string $token Schlüssel.
+ * @return string ID oder ''
+ */
+function sgnl_insta_find_account( $token ) {
+	$versuche = array(
+		array( 'me/accounts', array( 'fields' => 'instagram_business_account' ) ),
+		array( 'me/assigned_instagram_accounts', array( 'fields' => 'id' ) ),
+		array( 'me/instagram_accounts', array( 'fields' => 'id' ) ),
+	);
+	foreach ( $versuche as $v ) {
+		$r = sgnl_insta_get( $v[0], array_merge( $v[1], array( 'access_token' => $token ) ), 'facebook' );
+		if ( is_wp_error( $r ) ) {
+			continue;
+		}
+		foreach ( (array) ( $r['data'] ?? array() ) as $row ) {
+			$id = (string) ( $row['instagram_business_account']['id'] ?? ( 'me/accounts' === $v[0] ? '' : ( $row['id'] ?? '' ) ) );
+			if ( '' !== $id ) {
+				return preg_replace( '/\D/', '', $id );
+			}
+		}
+	}
+	return '';
 }
 
 /** Verbindung trennen: Schlüssel, Beiträge und Bilder entfernen */
@@ -180,7 +239,7 @@ function sgnl_insta_fetch() {
 	if ( '' === $s['token'] ) {
 		return new WP_Error( 'sgnl_insta', __( 'Kein Instagram-Konto verbunden.', 'sgnl-core' ) );
 	}
-	$res = sgnl_insta_get( 'me/media', array(
+	$res = sgnl_insta_get( 'facebook' === $s['modus'] ? $s['ig_id'] . '/media' : 'me/media', array(
 		'fields'       => 'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp',
 		'limit'        => (string) SGNL_INSTA_MAX,
 		'access_token' => $s['token'],
@@ -240,8 +299,8 @@ function sgnl_insta_fetch() {
  */
 function sgnl_insta_maybe_refresh( $force = false ) {
 	$s = sgnl_insta_settings();
-	if ( '' === $s['token'] || time() - (int) $s['token_set'] < DAY_IN_SECONDS ) {
-		return false;
+	if ( '' === $s['token'] || 'facebook' === $s['modus'] || time() - (int) $s['token_set'] < DAY_IN_SECONDS ) {
+		return false; // EAA…-Schlüssel (Systemnutzer) laufen nicht ab
 	}
 	if ( ! $force && (int) $s['expires'] - time() > 20 * DAY_IN_SECONDS ) {
 		return false;
@@ -394,7 +453,7 @@ add_action( 'admin_post_sgnl_insta', function () {
 	$msg = '';
 	$ok  = true;
 	if ( 'verbinden' === $was ) {
-		$r = sgnl_insta_connect( (string) wp_unslash( $_POST['token'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$r = sgnl_insta_connect( (string) wp_unslash( $_POST['token'] ?? '' ), (string) wp_unslash( $_POST['ig_id'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$ok  = ! is_wp_error( $r );
 		$msg = $ok ? __( 'Verbunden – die Beiträge sind geladen.', 'sgnl-core' ) : $r->get_error_message();
 	} elseif ( 'laden' === $was ) {
@@ -449,7 +508,7 @@ function sgnl_insta_admin_page() {
 				<tbody>
 					<tr><th style="width:220px"><?php esc_html_e( 'Konto', 'sgnl-core' ); ?></th><td><strong>@<?php echo esc_html( $s['username'] ); ?></strong></td></tr>
 					<tr><th><?php esc_html_e( 'Zuletzt aktualisiert', 'sgnl-core' ); ?></th><td><?php echo $s['last_fetch'] ? esc_html( wp_date( $fmt, $s['last_fetch'] ) ) : '–'; ?> · <?php echo esc_html( sprintf( /* translators: %d Anzahl */ _n( '%d Beitrag gespeichert', '%d Beiträge gespeichert', count( $posts ), 'sgnl-core' ), count( $posts ) ) ); ?></td></tr>
-					<tr><th><?php esc_html_e( 'Zugang gültig bis', 'sgnl-core' ); ?></th><td><?php echo esc_html( wp_date( get_option( 'date_format' ), $s['expires'] ) ); ?> <span class="description"><?php esc_html_e( '(wird automatisch verlängert)', 'sgnl-core' ); ?></span></td></tr>
+					<tr><th><?php esc_html_e( 'Zugang gültig bis', 'sgnl-core' ); ?></th><td><?php if ( $s['expires'] ) : ?><?php echo esc_html( wp_date( get_option( 'date_format' ), $s['expires'] ) ); ?> <span class="description"><?php esc_html_e( '(wird automatisch verlängert)', 'sgnl-core' ); ?></span><?php else : ?><?php esc_html_e( 'unbegrenzt', 'sgnl-core' ); ?><?php endif; ?></td></tr>
 					<?php if ( '' !== $s['last_error'] ) : ?>
 						<tr><th><?php esc_html_e( 'Letzter Fehler', 'sgnl-core' ); ?></th><td style="color:#b32d2e"><?php echo esc_html( $s['last_error'] ); ?></td></tr>
 					<?php endif; ?>
@@ -475,14 +534,16 @@ function sgnl_insta_admin_page() {
 				<?php wp_nonce_field( 'sgnl_insta' ); ?><input type="hidden" name="action" value="sgnl_insta"><input type="hidden" name="was" value="verbinden">
 				<p><label for="sgnl-insta-token"><strong><?php esc_html_e( 'Zugangsschlüssel (Access Token)', 'sgnl-core' ); ?></strong></label><br>
 				<input type="password" id="sgnl-insta-token" name="token" class="large-text" autocomplete="off" spellcheck="false" required></p>
+				<p><label for="sgnl-insta-igid"><strong><?php esc_html_e( 'Instagram-Konto-ID', 'sgnl-core' ); ?></strong> <span class="description"><?php esc_html_e( '(nur bei Schlüsseln, die mit „EAA“ beginnen – leer lassen, dann wird gesucht)', 'sgnl-core' ); ?></span></label><br>
+				<input type="text" id="sgnl-insta-igid" name="ig_id" class="regular-text" inputmode="numeric" autocomplete="off" value="<?php echo esc_attr( $s['ig_id'] ); ?>"></p>
 				<p><button class="button button-primary"><?php esc_html_e( 'Verbinden und Beiträge laden', 'sgnl-core' ); ?></button></p>
 			</form>
-			<h2><?php esc_html_e( 'So bekommst du den Zugangsschlüssel (einmalig, ca. 10 Minuten)', 'sgnl-core' ); ?></h2>
+			<h2><?php esc_html_e( 'So bekommst du den Zugangsschlüssel (einmalig)', 'sgnl-core' ); ?></h2>
 			<ol style="max-width:760px">
-				<li><?php esc_html_e( 'Das Instagram-Konto des Vereins muss ein Profi-Konto sein (In der Instagram-App: Einstellungen → Kontotyp und Tools → Zu professionellem Konto wechseln, z. B. „Unternehmen“). Das ist kostenlos.', 'sgnl-core' ); ?></li>
-				<li><?php esc_html_e( 'Auf developers.facebook.com mit einem Facebook-Konto anmelden, „Meine Apps“ → „App erstellen“, Anwendungsfall „Nachrichten und Inhalte auf Instagram verwalten“ wählen.', 'sgnl-core' ); ?></li>
-				<li><?php esc_html_e( 'In der App: „Instagram“ → „API-Einrichtung mit Instagram-Business-Login“ → bei „Zugriffsschlüssel generieren“ das Vereinskonto hinzufügen und mit dem Instagram-Login bestätigen.', 'sgnl-core' ); ?></li>
-				<li><?php esc_html_e( '„Token generieren“ klicken, den Schlüssel kopieren und oben einfügen. Er gilt 60 Tage und wird von hier aus automatisch verlängert. Die App muss nicht von Meta geprüft werden, solange sie nur das eigene Konto liest.', 'sgnl-core' ); ?></li>
+				<li><?php esc_html_e( 'Das Instagram-Konto des Vereins muss ein Profi-Konto sein (in der App gibt es dann das „Profi-Dashboard“).', 'sgnl-core' ); ?></li>
+				<li><?php esc_html_e( 'Auf developers.facebook.com eine App mit dem Anwendungsfall „Nachrichten und Inhalte auf Instagram verwalten“ anlegen und ein Business-Portfolio des Vereins verknüpfen.', 'sgnl-core' ); ?></li>
+				<li><?php esc_html_e( 'Im Business-Portfolio (business.facebook.com → Einstellungen): unter „Konten → Instagram-Konten“ das Vereinskonto hinzufügen; unter „Nutzer → Systemnutzer“ einen Systemnutzer anlegen, ihm die App und das Instagram-Konto zuweisen und „Token generieren“ (Ablauf: Nie, Berechtigung instagram_basic).', 'sgnl-core' ); ?></li>
+				<li><?php esc_html_e( 'Den Schlüssel (beginnt mit EAA…) oben einfügen. Die Instagram-Konto-ID steht bei „Instagram-Konten“; wird sie nicht automatisch gefunden, dort abschreiben.', 'sgnl-core' ); ?></li>
 			</ol>
 		<?php echo '' !== $s['token'] ? '</details>' : '</div>'; ?>
 	</div>
