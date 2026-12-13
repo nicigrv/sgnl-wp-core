@@ -264,6 +264,9 @@ add_action( 'transition_post_status', function ( $new, $old, $post ) {
 	$label = sgnl_log_post_label( $post );
 	$args  = array( 'object_type' => 'post', 'object_id' => $post->ID, 'context' => array( 'post_type' => $post->post_type, 'status' => $new, 'old_status' => $old ) );
 	if ( in_array( $old, array( 'new', 'auto-draft' ), true ) ) {
+		if ( in_array( $post->post_type, array( 'wp_global_styles', 'wp_template', 'wp_template_part' ), true ) ) {
+			return; // legt WordPress beim ersten Öffnen des Editors selbst an
+		}
 		$action = 'publish' === $new ? 'post_published' : 'post_created';
 		/* translators: %s: „Seite „Titel““ */
 		$msg = 'publish' === $new ? sprintf( __( '%s erstellt und veröffentlicht', 'sgnl-core' ), $label ) : sprintf( __( '%s erstellt', 'sgnl-core' ), $label );
