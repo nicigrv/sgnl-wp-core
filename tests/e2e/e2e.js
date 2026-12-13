@@ -314,7 +314,9 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       const mf = JSON.parse(fs.readFileSync(path.join(CI, 'mf.json'), 'utf8'));
       const jsErr = [];
       const onErr = e => jsErr.push(e.message);
+      const onCon = m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) jsErr.push(m.text()); };
       page.on('pageerror', onErr);
+      page.on('console', onCon);
       await page.goto(`${BASE}/wp-admin/upload.php?mode=grid`, { waitUntil: 'networkidle' });
       await page.evaluate(() => { localStorage.removeItem('sgnlMF.grid'); localStorage.removeItem('sgnlMF.modal'); });
       await page.goto(`${BASE}/wp-admin/upload.php?mode=grid`, { waitUntil: 'networkidle' });
@@ -364,7 +366,18 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       // Medienauswahl (wie im Editor)
       await page.evaluate(() => { window.__mf = wp.media({ title: 'Test', multiple: true }); window.__mf.open(); });
       const modal = page.locator('.media-modal .sgnl-mf--modal');
-      (await modal.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) ? ok('Medienauswahl: Ordnerbaum links') : fail('Medienauswahl: kein Ordnerbaum');
+      if (await modal.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) ok('Medienauswahl: Ordnerbaum links');
+      else {
+        fail('Medienauswahl: kein Ordnerbaum');
+        console.log(JSON.stringify(await page.evaluate(() => ({
+          w: window.innerWidth, modals: document.querySelectorAll('.media-modal').length,
+          trees: [...document.querySelectorAll('.sgnl-mf--modal')].map(t => ({ parent: t.parentNode && t.parentNode.className, display: getComputedStyle(t).display })),
+          browsers: [...document.querySelectorAll('.media-modal .attachments-browser')].map(b => b.className),
+          filters: document.querySelectorAll('.media-modal .sgnl-mf-filter').length
+        })).catch(e => 'evaluate: ' + e.message)));
+        console.log('Fehler bisher: ' + jsErr.join(' | '));
+        await page.screenshot({ path: path.join(SHOTS, 'admin-medienauswahl-fehler.png'), fullPage: false });
+      }
       await modal.locator(`.sgnl-mf__row[data-folder="${mf.masters}"]`).click();
       (await waitNames('.media-modal .attachments', 'Training-2')) ? ok('Medienauswahl: Ordner filtert die Dateien') : fail('Medienauswahl zeigt ' + await names('.media-modal .attachments'));
       await page.screenshot({ path: path.join(SHOTS, 'admin-medienauswahl-ordner.png'), fullPage: false });
@@ -378,6 +391,7 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       await page.locator('#the-list tr').first().dragTo(page.locator('.sgnl-mf-side .sgnl-mf__row[data-folder="none"]'));
       (await page.locator('#the-list tr').first().waitFor({ state: 'detached', timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Listenansicht: Drag & Drop auf „Ohne Ordner“') : fail('Listenansicht: Drag & Drop');
       page.off('pageerror', onErr);
+      page.off('console', onCon);
       jsErr.length ? fail('Mediathek: JS-Fehler: ' + jsErr.join(' | ')) : ok('Mediathek: keine JS-Fehler');
     }
     // Termin-Formular
