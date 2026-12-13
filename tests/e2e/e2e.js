@@ -365,6 +365,9 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       (await ren.waitFor({ state: 'detached', timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Ordner löschen') : fail('Ordner löschen');
       // Medienauswahl (wie im Editor)
       await page.evaluate(() => { window.__mf = wp.media({ title: 'Test', multiple: true }); window.__mf.open(); });
+      // WordPress öffnet bei einem neuen Nutzer zuerst „Dateien hochladen“ → Reiter „Mediathek“
+      const tab = page.locator('.media-modal .media-router .media-menu-item', { hasText: 'Mediathek' });
+      if (await tab.count()) { await tab.first().click(); }
       const modal = page.locator('.media-modal .sgnl-mf--modal');
       if (await modal.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) ok('Medienauswahl: Ordnerbaum links');
       else {
