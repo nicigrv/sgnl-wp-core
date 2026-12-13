@@ -1292,6 +1292,20 @@ if ( function_exists( 'sgnl_first_section_color' ) ) {
 	t_ok( false, 'Theme SG Neptun ist aktiv' );
 }
 
+
+// Bilder (Theme ab 2.2.0)
+if ( function_exists( 'sgnl_img_defer' ) ) {
+	$dfr = sgnl_img_defer( '<img src="a.jpg" srcset="a.jpg 100w" sizes="100vw" loading="eager" fetchpriority="low" class="x">' );
+	t_ok( false !== strpos( $dfr, 'data-src="a.jpg"' ) && false !== strpos( $dfr, 'data-srcset="a.jpg 100w"' ) && false !== strpos( $dfr, 'data-sizes="100vw"' ) && false !== strpos( $dfr, 'src="data:image/gif' ) && false === strpos( $dfr, 'loading=' ), 'Theme: weitere Kopfbilder werden erst später geladen' );
+	set_theme_mod( 'custom_logo', $mf['Logo'] );
+	t_has( get_custom_logo(), 'sizes="(max-width: 600px) 63px, 78px"', 'Theme: Logo in Anzeigegröße (sizes)' );
+	remove_theme_mod( 'custom_logo' );
+	$lurl = wp_get_attachment_url( $mf['Training-1'] );
+	$lhtml = '<figure class="wp-block-image sgnl-logo"><img src="' . esc_url( $lurl ) . '" alt=""/></figure>';
+	$lout  = render_block( array( 'blockName' => 'core/image', 'attrs' => array( 'className' => 'sgnl-logo' ), 'innerHTML' => $lhtml, 'innerContent' => array( $lhtml ), 'innerBlocks' => array() ) );
+	t_ok( false !== strpos( $lout, 'loading="lazy"' ) && false !== strpos( $lout, 'width="300" height="200"' ), 'Theme: alte Bilder ohne Größenangabe bekommen Breite/Höhe und laden erst beim Scrollen' );
+}
+
 /* =========================================================================
  * Ergebnis
  * ====================================================================== */
