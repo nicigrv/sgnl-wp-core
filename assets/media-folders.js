@@ -651,7 +651,10 @@
 			};
 			ctx.tree = new Tree(ctx);
 			ctx.tree.$el.addClass('sgnl-mf--modal');
-			b.$el.addClass('sgnl-mf-has-tree').prepend(ctx.tree.$el);
+			b.$el.addClass('sgnl-mf-has-tree');
+			// Als echte Unteransicht einhängen – WordPress zeichnet die Unteransichten neu (per .html()),
+			// ein nur per jQuery eingefügtes Element würde dabei wieder verschwinden.
+			b.views.add(new wp.media.View({ el: ctx.tree.$el[0], controller: b.controller }), { at: 0 });
 			// Zuletzt gewählten Ordner wieder öffnen
 			var last = norm(store.get('modal', null));
 			if (last !== null && (last === -1 || S.byId(last))) { setFolder(props, last); } else { syncUpload(null); }
