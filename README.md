@@ -6,6 +6,9 @@ Vereinsfunktionen für [sgnl.de](https://sgnl.de), gehört zum Theme
 - **Tabellen** im Dashboard (Editor, CSV-Import/-Export, Block „Tabelle“, `[sgnl_tabelle id="…"]`)
 - **Cookie-Banner** (externe iFrames und Chatwoot erst nach Zustimmung)
 - **Hinweise (Popup)** mit Zeitraum und Ort
+- **Kontaktdaten ändern**: Formular für Mitglieder (Block „Kontaktdaten ändern“, `[sgnl_kontaktdaten]`),
+  Meldungen unter Dashboard → Datenänderungen mit PDF und Mail an die Mitgliederverwaltung
+  (Anschrift, Telefon, E-Mail – Bankverbindung nur per E-Mail)
 - **Weiterleitungen** (Werkzeuge → Weiterleitungen)
 - Block **„Eingebettete Seite (iFrame)“**
 - Kommentare überall aus

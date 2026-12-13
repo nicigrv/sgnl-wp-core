@@ -61,6 +61,49 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
     await ctx.close();
   }
 
+  // --- Kontaktdaten ändern: Bereiche aufklappen, Hinweis Bankverbindung, Absenden ---
+  console.log('== Kontaktdaten ändern');
+  {
+    const kd = urls.find(u => /kontaktdaten/.test(u));
+    for (const [name, viewport] of [['desktop', { width: 1400, height: 900 }], ['handy', { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      await page.goto(BASE + kd, { waitUntil: 'networkidle' });
+      const nec = page.locator('#sgnl-consent button', { hasText: 'Nur notwendige' });
+      if (await nec.count() && await nec.first().isVisible()) { await nec.first().click(); await page.waitForTimeout(200); }
+      const shown = () => page.$$eval('.sgnl-kd__section[data-sgnl-kd-for]', els => els.filter(e => e.offsetParent !== null).map(e => e.dataset.sgnlKdFor).join(','));
+      const s0 = await shown();
+      s0 === '' ? ok(`Kontaktdaten (${name}): anfangs nur die Grundangaben`) : fail(`Kontaktdaten (${name}): sichtbar ${s0}`);
+      // Ohne Bereich absenden → Hinweis, kein Absenden
+      await page.click('.sgnl-kd__submit button');
+      (await page.$('.sgnl-kd__chips.has-error')) ? ok(`Kontaktdaten (${name}): ohne Bereich nicht abschickbar`) : fail(`Kontaktdaten (${name}): ohne Bereich abgeschickt`);
+      await page.click('.sgnl-kd__chip:has-text("Anschrift")');
+      await page.click('.sgnl-kd__chip:has-text("Telefon")');
+      await page.check('input[data-sgnl-kd-eltern]');
+      const s1 = await shown();
+      s1 === 'eltern,anschrift,telefon' ? ok(`Kontaktdaten (${name}): gewählte Bereiche klappen auf`) : fail(`Kontaktdaten (${name}): sichtbar ${s1}`);
+      await page.fill('#sgnl-kd-vorname', 'Browser');
+      await page.fill('#sgnl-kd-nachname', 'Test ' + name);
+      await page.fill('#sgnl-kd-geburtsdatum', '2014-06-07');
+      await page.fill('#sgnl-kd-melder-name', 'Mama Test');
+      await page.fill('#sgnl-kd-strasse', 'Am Biedensand 1');
+      await page.fill('#sgnl-kd-plz', '68623');
+      await page.fill('#sgnl-kd-ort', 'Lampertheim');
+      await page.fill('#sgnl-kd-mobil', '0170 1234567');
+      (await page.$('#sgnl-kd-iban')) ? fail(`Kontaktdaten (${name}): IBAN-Feld vorhanden`) : ok(`Kontaktdaten (${name}): kein IBAN-Feld`);
+      (await page.isVisible('.sgnl-kd__bank a[href^="mailto:"]')) ? ok(`Kontaktdaten (${name}): Hinweis „Bankverbindung per E-Mail“`) : fail(`Kontaktdaten (${name}): Hinweis Bankverbindung fehlt`);
+      await page.fill('#sgnl-kd-kontakt-email', 'mama@example.org');
+      await page.check('#sgnl-kd-datenschutz');
+      await page.screenshot({ path: path.join(SHOTS, `kontaktdaten-ausgefuellt-${name}.png`), fullPage: true });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      overflow > 2 ? fail(`Kontaktdaten (${name}): Seite ${overflow}px zu breit`) : ok(`Kontaktdaten (${name}): passt in die Breite`);
+      await page.waitForTimeout(3200);
+      await Promise.all([page.waitForNavigation(), page.click('.sgnl-kd__submit button')]);
+      (await page.isVisible('.sgnl-kd__done')) ? ok(`Kontaktdaten (${name}): abgeschickt, Danke-Meldung`) : fail(`Kontaktdaten (${name}): keine Danke-Meldung (${(await page.textContent('.sgnl-kd__alert').catch(() => '')) || ''})`);
+      await page.screenshot({ path: path.join(SHOTS, `kontaktdaten-danke-${name}.png`), fullPage: false });
+      await page.close();
+    }
+  }
+
   // --- Team-Karten: mittig bzw. bündig mit der Überschrift ---
   console.log('== Mannschaften');
   {
@@ -242,6 +285,29 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
         okPanel ? ok('Editor: Bildauswahl je Mannschaft sichtbar') : fail('Editor: Bildauswahl fehlt');
         await page.screenshot({ path: path.join(SHOTS, 'admin-mannschaften-bilder.png'), fullPage: false });
       }
+    }
+    // Datenänderungen
+    {
+      await page.goto(`${BASE}/wp-admin/edit.php?post_type=sgnl_kontakt`, { waitUntil: 'networkidle' });
+      const rows = await page.$$eval('#the-list tr', r => r.map(x => x.textContent));
+      rows.some(t => /Test desktop, Browser/.test(t) && /neu/.test(t)) ? ok('Datenänderungen: Meldung aus dem Browser-Test in der Liste (neu)') : fail('Datenänderungen: Liste ' + rows.length);
+      const bubble = await page.textContent('#menu-posts-sgnl_kontakt .awaiting-mod').catch(() => '');
+      Number(bubble) >= 2 ? ok('Datenänderungen: Zähler im Menü (' + bubble + ')') : fail('Datenänderungen: Zähler „' + bubble + '“');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-datenaenderungen.png'), fullPage: true });
+      const href = await page.getAttribute('#the-list tr:has-text("Test desktop") .column-sgnl_kd_pdf a', 'href');
+      const res = await page.request.get(href);
+      res.headers()['content-type'] === 'application/pdf' && (await res.body()).slice(0, 4).toString() === '%PDF' ? ok('Datenänderungen: PDF herunterladbar') : fail('Datenänderungen: PDF ' + res.status());
+      await Promise.all([page.waitForNavigation(), page.click('a.row-title:has-text("Test desktop")')]);
+      const txt = await page.textContent('#sgnl-kd-angaben');
+      /0170 1234567/.test(txt) && /Am Biedensand 1/.test(txt) && /Mama Test/.test(txt) ? ok('Meldung ansehen: alle Angaben') : fail('Meldung ansehen: Angaben fehlen');
+      await page.check('input[name="sgnl_kd_erledigt"]');
+      await page.fill('#sgnl-kd-notiz', 'In Mitgliederverwaltung eingetragen');
+      await Promise.all([page.waitForNavigation(), page.click('#publish')]);
+      (await page.isChecked('input[name="sgnl_kd_erledigt"]')) && (await page.inputValue('#sgnl-kd-notiz')) === 'In Mitgliederverwaltung eingetragen' ? ok('Meldung: als erledigt gespeichert, Notiz bleibt') : fail('Meldung: Status/Notiz nicht gespeichert');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-datenaenderung.png'), fullPage: true });
+      await page.goto(`${BASE}/wp-admin/edit.php?post_type=sgnl_kontakt&page=sgnl-kontaktdaten`, { waitUntil: 'networkidle' });
+      (await page.locator('text=Das Formular steht auf der Seite').count()) ? ok('Datenänderungen → Einstellungen: Seite gefunden') : fail('Einstellungen: Seite nicht gefunden');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-datenaenderungen-einstellungen.png'), fullPage: true });
     }
     // Termin-Formular
     await page.goto(`${BASE}/wp-admin/post-new.php?post_type=sgnl_event`, { waitUntil: 'networkidle' });

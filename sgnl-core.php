@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       SG Neptun Funktionen
  * Plugin URI:        https://sgnl.de/
- * Description:       Vereinsfunktionen der SG Neptun: Termine (Terminplan, Archiv, PDF), Datenbank mit Live-Wettkämpfen, Galerie-Übersicht, Tabellen-Verwaltung, Cookie-Banner, Hinweise (Popups), Weiterleitungen, iFrame-Block, Kommentare aus, Umstellung von alten Plugins. Ersetzt TablePress, CookieYes, Popup Maker, Redirect Redirection, Advanced iFrame und Disable Comments.
- * Version:           1.13.1
+ * Description:       Vereinsfunktionen der SG Neptun: Termine (Terminplan, Archiv, PDF), Datenbank mit Live-Wettkämpfen, Galerie-Übersicht, Tabellen-Verwaltung, Formular „Kontaktdaten ändern“ für Mitglieder, Cookie-Banner, Hinweise (Popups), Weiterleitungen, iFrame-Block, Kommentare aus, Umstellung von alten Plugins. Ersetzt TablePress, CookieYes, Popup Maker, Redirect Redirection, Advanced iFrame und Disable Comments.
+ * Version:           1.14.0
  * Requires at least: 6.6
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SGNL_CORE_VERSION', '1.13.1' );
+define( 'SGNL_CORE_VERSION', '1.14.0' );
 define( 'SGNL_CORE_FILE', __FILE__ );
 define( 'SGNL_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SGNL_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -51,6 +51,7 @@ require SGNL_CORE_DIR . 'inc/live.php';
 require SGNL_CORE_DIR . 'inc/webclub-proxy.php';
 require SGNL_CORE_DIR . 'inc/datenbank.php';
 require SGNL_CORE_DIR . 'inc/instagram.php';
+require SGNL_CORE_DIR . 'inc/kontaktdaten.php';
 
 if ( is_admin() ) {
 	require SGNL_CORE_DIR . 'inc/migration/class-converter.php';

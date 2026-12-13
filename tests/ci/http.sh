@@ -41,6 +41,26 @@ ct=$(curl -s -o /tmp/terminplan.pdf -w '%{content_type}' "$BASE/?sgnl-terminplan
 qpdf --check /tmp/terminplan.pdf > /dev/null && ok "PDF (Website) ist gültig" || fail "PDF (Website) ungültig"
 qpdf --check "$DIR/test.pdf" > /dev/null && ok "PDF (70 Termine, mehrseitig) ist gültig" || fail "PDF (mehrseitig) ungültig"
 
+echo "== Kontaktdaten ändern"
+KD=$(grep -m1 'kontaktdaten' "$DIR/urls.txt")
+curl -s "$BASE$KD" > /tmp/kd.html
+T=$(grep -o 'name="sgnl_kd\[t\]" value="[^"]*"' /tmp/kd.html | sed 's/.*value="//;s/"$//')
+[ -n "$T" ] && ok "Formular auf $KD" || fail "Formular fehlt auf $KD"
+kd_post() { curl -s -o "$1" -w '%{http_code} %{redirect_url}' --data-urlencode "sgnl_kd[t]=$T" "${@:2}" "$BASE$KD"; }
+out=$(kd_post /tmp/kd-err.html --data-urlencode 'sgnl_kd[vorname]=Http')
+case "$out" in 200*) grep -q 'sgnl-kd__alert' /tmp/kd-err.html && ok "Unvollständig → Fehlerhinweise" || fail "Unvollständig: kein Fehlerhinweis";; *) fail "Unvollständig → $out";; esac
+sleep 4
+out=$(kd_post /tmp/kd-post.html --data-urlencode 'sgnl_kd[vorname]=Http' --data-urlencode 'sgnl_kd[nachname]=Testmitglied' \
+  --data-urlencode 'sgnl_kd[geburtsdatum]=2010-02-03' --data-urlencode 'sgnl_kd[wer]=selbst' --data-urlencode 'sgnl_kd[bereiche][]=telefon' \
+  --data-urlencode 'sgnl_kd[mobil]=0170 7654321' --data-urlencode 'sgnl_kd[kontakt_email]=http@example.org' --data-urlencode 'sgnl_kd[datenschutz]=1' --data-urlencode 'sgnl_kd[website]=')
+case "$out" in 303*"kontaktdaten=gesendet#kontaktdaten") ok "Absenden → Weiterleitung auf die Danke-Seite";; *) fail "Absenden → $out"; grep -o 'sgnl-kd__alert.\{0,300\}' /tmp/kd-post.html;; esac
+has "$KD?kontaktdaten=gesendet" 'Vielen Dank' && ok "Danke-Seite" || fail "Danke-Seite fehlt"
+n=$(wp --path="$WP" post list --post_type=sgnl_kontakt --post_status=any --title='Testmitglied, Http' --format=count 2>/dev/null)
+[ "$n" = "1" ] && ok "Meldung im Dashboard gespeichert" || fail "Meldung nicht gespeichert ($n)"
+qpdf --check "$DIR/kontaktdaten.pdf" > /dev/null && ok "PDF „Änderung der Mitgliedsdaten“ ist gültig" || fail "PDF Datenänderung ungültig"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/wp-admin/admin-post.php?action=sgnl_kd_pdf&id=1")
+[ "$code" != "200" ] && ok "PDF ohne Anmeldung nicht abrufbar ($code)" || fail "PDF ohne Anmeldung abrufbar"
+
 echo "== Vereinsdaten (webclub über die eigene Website)"
 J=/tmp/wc-cookies.txt; rm -f $J
 code=$(curl -s -c $J -b $J -o /tmp/wc.html -w '%{http_code}' "$BASE/vereinsdaten/oeffentlich-ergebnisse-ex.php")

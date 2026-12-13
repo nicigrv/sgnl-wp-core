@@ -196,3 +196,25 @@ Nach Schritt 7 (a und b) läuft alles auf sgnl.de – die Subdomain wird nicht m
   Gruppe wählen – die Auswahl merkt sich der Browser. Gruppen mit gleichnamiger Mannschaftsseite sind verlinkt.
 - **Block „Trainingszeiten“** lässt sich auch auf anderen Seiten einfügen – z. B. auf der Seite der 1. Mannschaft
   mit „Nur eine Gruppe zeigen: 1. Mannschaft“.
+
+## Kontaktdaten ändern (ab 1.14.0)
+
+- **Einrichten:** Dashboard → **Datenänderungen → Einstellungen**: Empfänger der Meldungen eintragen
+  (mehrere mit Komma, z. B. Mitgliederverwaltung und Kassenwart), dann **„Seite anlegen“** – es entsteht die Seite
+  „Kontaktdaten ändern“ (/kontaktdaten-aendern/, nicht im Menü). Alternativ den Block **„Kontaktdaten ändern“**
+  auf einer beliebigen Seite einfügen.
+- **Formular:** Mitglied (Name, Geburtsdatum, optional Mitgliedsnummer), wer meldet (Mitglied selbst oder Eltern),
+  dann die Bereiche wählen: **Anschrift, Telefon, E-Mail-Adresse, Sonstiges**. Nur die gewählten Bereiche klappen auf.
+  Optional „gilt auch für“ weitere Familienmitglieder.
+- **Bankverbindung nur per E-Mail:** Eine neue Bankverbindung lässt sich nicht online ändern. Das Formular zeigt
+  stattdessen einen Hinweis mit E-Mail-Link (Einstellungen → **„Bankverbindung an“**, z. B. Kassenwart; leer = erster
+  Empfänger). Schreibt jemand trotzdem eine IBAN unter „Sonstiges“, wird die Meldung mit diesem Hinweis abgelehnt –
+  es werden nie Bankdaten über die Website gespeichert.
+- **Gespeichert als Formular:** Jede Meldung steht unter **Dashboard → Datenänderungen** (Zähler im Menü zeigt neue
+  Meldungen). Knopf **PDF** = ausgefülltes Formular „Änderung der Mitgliedsdaten“ zum Ablegen/Drucken.
+  Nach dem Eintragen **„Erledigt“** anhaken (Datum und Bearbeiter landen auch im PDF), dazu eine interne Notiz.
+- **Mails:** An die Empfänger mit allen Angaben und dem PDF im Anhang – oder datensparsam
+  nur ein Hinweis mit Link. Das Mitglied bekommt eine Eingangsbestätigung; „Antworten“ geht jeweils an die andere Seite.
+- **Wer sieht die Daten:** nur Administratoren und die neue Rolle **„Mitgliederverwaltung“** (keine Redakteure).
+- **Datenschutz:** Erledigte Meldungen werden nach 180 Tagen automatisch gelöscht (einstellbar). Die Meldungen sind
+  in **Werkzeuge → Personenbezogene Daten exportieren/löschen** eingebunden.

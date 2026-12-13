@@ -848,6 +848,175 @@ $ig_page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publi
 $urls[]  = wp_make_link_relative( get_permalink( $ig_page ) );
 
 /* =========================================================================
+ * Kontaktdaten ändern
+ * ====================================================================== */
+t_section( 'Kontaktdaten ändern' );
+t_ok( post_type_exists( 'sgnl_kontakt' ), 'Inhaltstyp Datenänderungen ist registriert' );
+t_ok( WP_Block_Type_Registry::get_instance()->is_registered( 'sgnl/kontaktdaten' ), 'Block sgnl/kontaktdaten ist registriert' );
+t_ok( shortcode_exists( 'sgnl_kontaktdaten' ), 'Kurzcode [sgnl_kontaktdaten] ist registriert' );
+$kd_role = get_role( 'sgnl_mitgliederverwaltung' );
+t_ok( $kd_role && $kd_role->has_cap( 'edit_sgnl_kontakte' ) && ! $kd_role->has_cap( 'edit_pages' ), 'Rolle Mitgliederverwaltung darf Meldungen, aber keine Seiten bearbeiten' );
+t_ok( get_role( 'administrator' )->has_cap( 'edit_others_sgnl_kontakte' ), 'Administrator darf Meldungen sehen' );
+t_ok( ! get_role( 'editor' )->has_cap( 'edit_sgnl_kontakte' ), 'Redakteure sehen keine Mitgliedsdaten' );
+t_ok( ! get_post_type_object( 'sgnl_kontakt' )->public && ! get_post_type_object( 'sgnl_kontakt' )->show_in_rest, 'Meldungen sind nicht öffentlich und nicht in der REST-API' );
+
+t_ok( sgnl_kd_iban_valid( 'DE89 3704 0044 0532 0130 00' ), 'IBAN: gültige deutsche IBAN' );
+t_ok( sgnl_kd_iban_valid( 'at61 1904 3002 3457 3201' ), 'IBAN: österreichische IBAN, Kleinbuchstaben' );
+t_ok( ! sgnl_kd_iban_valid( 'DE89 3704 0044 0532 0130 01' ), 'IBAN: falsche Prüfziffer wird erkannt' );
+t_ok( ! sgnl_kd_iban_valid( 'DE89 3704 0044 0532 0130' ), 'IBAN: zu kurz wird erkannt' );
+t_ok( sgnl_kd_has_iban( "Neue Bankverbindung: DE89 3704 0044 0532 0130 00 bitte ab Januar" ), 'IBAN im Freitext wird erkannt' );
+t_ok( ! sgnl_kd_has_iban( "Neue Handynummer 0170 1234567, Lena (DE-Kader 2026)" ) && ! sgnl_kd_has_iban( '' ), '… normaler Text ist keine IBAN' );
+
+$kd_base = array( 'vorname' => 'Erika', 'nachname' => 'Testfrau', 'geburtsdatum' => '2013-05-04', 'wer' => 'eltern', 'melder_name' => 'Max Testfrau', 'datenschutz' => '1' );
+$v = sgnl_kd_validate( $kd_base );
+t_ok( isset( $v['errors']['bereiche'], $v['errors']['kontakt_email'] ), 'Prüfung: ohne Bereich und ohne E-Mail für Rückfragen' );
+$v = sgnl_kd_validate( array_merge( $kd_base, array( 'bereiche' => array( 'anschrift', 'bank' ), 'strasse' => 'Musterweg', 'plz' => '6862x', 'ort' => 'Lampertheim', 'iban' => 'DE89370400440532013000', 'kontakt_email' => 'max@example.org' ) ) );
+t_ok( isset( $v['errors']['strasse'], $v['errors']['plz'] ), 'Prüfung: Hausnummer und PLZ' );
+t_ok( ! in_array( 'bank', $v['data']['bereiche'], true ) && ! isset( $v['data']['iban'] ), 'Bankverbindung geht nicht online: Bereich und IBAN werden nicht übernommen' );
+t_ok( ! array_key_exists( 'bank', sgnl_kd_bereiche() ), 'Kein Bereich „Bankverbindung“ im Formular' );
+$v = sgnl_kd_validate( array_merge( $kd_base, array( 'bereiche' => array( 'sonstiges' ), 'nachricht' => 'Neues Konto DE89 3704 0044 0532 0130 00', 'familie' => 'Lena', 'kontakt_email' => 'max@example.org' ) ) );
+t_ok( isset( $v['errors']['nachricht'] ) && false !== strpos( $v['errors']['nachricht'], 'per E-Mail' ), 'IBAN unter „Sonstiges“ → abgelehnt mit Hinweis auf E-Mail' );
+$v = sgnl_kd_validate( array_merge( $kd_base, array( 'geburtsdatum' => ( (int) wp_date( 'Y' ) + 1 ) . '-01-01', 'bereiche' => array( 'telefon' ), 'kontakt_email' => 'max@example.org' ) ) );
+t_ok( isset( $v['errors']['geburtsdatum'], $v['errors']['telefon'] ), 'Prüfung: Geburtsdatum in der Zukunft, keine Telefonnummer' );
+$v = sgnl_kd_validate( array_merge( $kd_base, array( 'wer' => 'selbst', 'bereiche' => array( 'email', 'unsinn' ), 'email_neu' => 'erika.neu@example.org', 'iban' => 'DE89370400440532013000' ) ) );
+t_eq( $v['errors'], array(), 'Neue E-Mail-Adresse: gültig ohne extra E-Mail für Rückfragen' );
+t_eq( $v['data']['kontakt_email'], 'erika.neu@example.org', '… Rückfragen gehen an die neue Adresse' );
+t_eq( $v['data']['bereiche'], array( 'email' ), 'Unbekannte Bereiche werden ignoriert' );
+t_ok( ! isset( $v['data']['iban'] ) && '' === $v['data']['melder_name'], 'Felder nicht gewählter Bereiche werden nicht gespeichert' );
+$v = sgnl_kd_validate( array_merge( $kd_base, array( 'datenschutz' => '', 'bereiche' => array( 'sonstiges' ), 'nachricht' => ' ', 'kontakt_email' => 'max@example.org' ) ) );
+t_ok( isset( $v['errors']['datenschutz'], $v['errors']['nachricht'] ), 'Prüfung: Datenschutz-Zustimmung und Text bei „Sonstiges“' );
+
+// Mails abfangen
+$GLOBALS['t_mails'] = array();
+$kd_mail = function ( $null, $atts ) {
+	$atts['pdf_ok'] = array();
+	foreach ( (array) $atts['attachments'] as $f ) {
+		$atts['pdf_ok'][] = is_file( $f ) && 0 === strpos( (string) file_get_contents( $f ), '%PDF' );
+	}
+	$GLOBALS['t_mails'][] = $atts;
+	return true;
+};
+add_filter( 'pre_wp_mail', $kd_mail, 10, 2 );
+update_option( 'sgnl_kontaktdaten', array( 'empfaenger' => 'mitglieder@example.org, kasse@example.org', 'mail_inhalt' => 'voll', 'bestaetigung' => '1', 'loeschen_tage' => 180, 'bank_email' => '', 'intro' => 'Testtext über dem Formular' ) );
+t_eq( sgnl_kd_bank_email(), 'mitglieder@example.org', 'Bankverbindung an: ohne Einstellung der erste Empfänger' );
+$kd_ok = array_merge( $kd_base, array(
+	'bereiche'      => array( 'anschrift', 'telefon' ),
+	'strasse'       => 'Biedensandstraße 12',
+	'plz'           => '68623',
+	'ort'           => 'Lampertheim',
+	'mobil'         => '0170 1234567',
+	'familie'       => "Paul Testfrau\nLena Testfrau",
+	'kontakt_email' => 'max@example.org',
+	'website'       => '',
+) );
+$before = wp_count_posts( 'sgnl_kontakt' )->publish;
+$r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token() ) ), '198.51.100.1' );
+t_ok( ! $r['ok'] && isset( $r['errors']['_form'] ), 'Zu schnell abgeschickt → Hinweis, nichts gespeichert' );
+$r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => ( time() - 30 ) . '.falsch' ) ), '198.51.100.1' );
+t_ok( ! $r['ok'], 'Gefälschter Zeitstempel → nichts gespeichert' );
+$r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ), 'website' => 'http://spam.example' ) ), '198.51.100.1' );
+t_ok( $r['ok'] && 0 === $r['id'], 'Verstecktes Feld ausgefüllt (Spam) → „erfolgreich“, aber nichts gespeichert' );
+t_eq( (int) wp_count_posts( 'sgnl_kontakt' )->publish, (int) $before, '… keine Meldung angelegt' );
+t_eq( count( $GLOBALS['t_mails'] ), 0, '… und keine Mail verschickt' );
+
+$r     = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ) ) ), '198.51.100.1' );
+$kd_id = (int) $r['id'];
+t_ok( $r['ok'] && $kd_id > 0, 'Gültige Meldung wird gespeichert' );
+t_eq( get_the_title( $kd_id ), 'Testfrau, Erika', 'Titel: Nachname, Vorname' );
+t_eq( get_post_meta( $kd_id, '_sgnl_kd_status', true ), 'neu', 'Status „neu“' );
+$kd_d = sgnl_kd_data( $kd_id );
+t_eq( $kd_d['mobil'] ?? '', '0170 1234567', 'Telefonnummer gespeichert' );
+t_ok( ! isset( $kd_d['iban'] ), 'Keine Bankdaten gespeichert' );
+t_eq( sgnl_kd_count_new(), 1, 'Zähler im Menü: 1 neue Meldung' );
+t_eq( count( $GLOBALS['t_mails'] ), 2, 'Zwei Mails: an den Verein und Bestätigung an das Mitglied' );
+$m1 = $GLOBALS['t_mails'][0] ?? array();
+$m2 = $GLOBALS['t_mails'][1] ?? array();
+t_eq( (array) ( $m1['to'] ?? array() ), array( 'mitglieder@example.org', 'kasse@example.org' ), 'Mail an beide eingestellten Empfänger' );
+t_has( $m1['subject'] ?? '', 'Erika Testfrau (Anschrift, Telefon)', 'Betreff mit Name und Bereichen' );
+t_has( implode( "\n", (array) ( $m1['headers'] ?? array() ) ), 'Reply-To: Max Testfrau <max@example.org>', 'Antworten gehen an das Mitglied' );
+t_has( $m1['message'] ?? '', 'Biedensandstraße 12', 'Mail enthält die neue Anschrift' );
+t_has( $m1['message'] ?? '', '0170 1234567', 'Mail enthält die neue Telefonnummer' );
+
+t_ok( 1 === count( $m1['pdf_ok'] ?? array() ) && $m1['pdf_ok'][0], 'PDF hängt an der Mail' );
+t_eq( $m2['to'] ?? '', 'max@example.org', 'Bestätigung an die E-Mail für Rückfragen' );
+t_has( $m2['message'] ?? '', 'Biedensandstraße 12', 'Bestätigung nennt die gemeldete Anschrift' );
+$tmp_left = glob( trailingslashit( get_temp_dir() ) . 'sgnl-kd-*' );
+t_eq( $tmp_left ? count( $tmp_left ) : 0, 0, 'Vorübergehende PDF-Datei wieder gelöscht' );
+
+$pdf = sgnl_kd_pdf( $kd_id );
+$raw = gzuncompress_all( $pdf );
+t_ok( 0 === strpos( $pdf, '%PDF-1.4' ), 'PDF „Änderung der Mitgliedsdaten“ wird erzeugt' );
+t_has( $raw, SGNL_Events_PDF::enc( 'Änderung der Mitgliedsdaten' ), 'PDF: Überschrift' );
+t_not( $raw, 'IBAN', 'PDF: keine Bankdaten' );
+t_has( $raw, SGNL_Events_PDF::enc( 'Biedensandstraße 12' ), 'PDF: Anschrift mit Umlaut' );
+t_has( $raw, 'Lena Testfrau', 'PDF: Familienmitglieder' );
+file_put_contents( __DIR__ . '/ci/kontaktdaten.pdf', $pdf );
+t_has( sgnl_kd_pdf_name( $kd_id ), 'Datenaenderung-Testfrau-Erika-', 'PDF-Dateiname' );
+
+// Höchstens n Meldungen pro Stunde je Anschluss
+$kd_limit = function () {
+	return 1;
+};
+add_filter( 'sgnl_kd_rate_limit', $kd_limit );
+$r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ) ) ), '198.51.100.1' );
+t_ok( ! $r['ok'] && isset( $r['errors']['_form'] ), 'Zu viele Meldungen vom selben Anschluss → abgelehnt' );
+$r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ), 'bereiche' => array( 'email' ), 'email_neu' => 'erika@example.org', 'kontakt_email' => '' ) ), '198.51.100.2' );
+t_ok( $r['ok'] && $r['id'], '… anderer Anschluss geht' );
+$kd_id2 = (int) $r['id'];
+remove_filter( 'sgnl_kd_rate_limit', $kd_limit );
+
+// Nur Hinweis in der Mail (datensparsam), ohne Bestätigung
+$GLOBALS['t_mails'] = array();
+update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'mail_inhalt' => 'hinweis', 'bestaetigung' => '0' ) ) );
+sgnl_kd_notify( $kd_id );
+t_eq( count( $GLOBALS['t_mails'] ), 1, 'Ohne Bestätigung: nur die Mail an den Verein' );
+t_ok( empty( $GLOBALS['t_mails'][0]['attachments'] ) && false === strpos( $GLOBALS['t_mails'][0]['message'], 'Biedensand' ) && false !== strpos( $GLOBALS['t_mails'][0]['message'], 'post.php?post=' . $kd_id ), 'Nur Hinweis: kein PDF, keine Angaben, Link ins Dashboard' );
+update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'mail_inhalt' => 'voll', 'bestaetigung' => '1', 'empfaenger' => 'mitglieder@example.org' ) ) );
+remove_filter( 'pre_wp_mail', $kd_mail, 10 );
+
+// Formular
+$html = sgnl_kd_render();
+t_has( $html, 'Testtext über dem Formular', 'Formular: Text aus den Einstellungen' );
+t_not( $html, 'sgnl_kd[iban]', 'Formular: kein IBAN-Feld' );
+t_has( $html, 'Neue Bankverbindung?', 'Formular: Hinweis zur Bankverbindung' );
+t_has( $html, 'href="mailto:mitglieder@example.org?subject=Neue%20Bankverbindung"', '… mit E-Mail-Link' );
+update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'bank_email' => 'kasse@example.org' ) ) );
+t_has( sgnl_kd_render(), 'mailto:kasse@example.org', 'Bankverbindung an: eigene Adresse aus den Einstellungen' );
+t_has( $html, 'name="sgnl_kd[website]"', 'Formular: verstecktes Spam-Feld' );
+t_has( $html, 'href="' . esc_url( get_privacy_policy_url() ? get_privacy_policy_url() : home_url( '/datenschutz/' ) ) . '"', 'Formular: Link zur Datenschutzerklärung' );
+$GLOBALS['sgnl_kd_state'] = array( 'data' => array( 'vorname' => 'Erika<script>', 'bereiche' => array( 'anschrift' ) ), 'errors' => array( 'plz' => 'Bitte eine gültige Postleitzahl angeben.' ) );
+$html = sgnl_kd_render();
+t_has( $html, 'role="alert"', 'Fehler: Hinweis oben' );
+t_has( $html, 'aria-invalid="true" aria-describedby="sgnl-kd-plz-err"', 'Fehler: Feld markiert' );
+t_has( $html, 'value="Erika&lt;script&gt;"', 'Eingaben bleiben erhalten (maskiert)' );
+t_ok( (bool) preg_match( '/value="anschrift"[^>]*checked/', $html ), 'Gewählter Bereich bleibt angehakt' );
+unset( $GLOBALS['sgnl_kd_state'] );
+$_GET['kontaktdaten'] = 'gesendet';
+t_has( sgnl_kd_render(), 'Vielen Dank', 'Nach dem Absenden: Danke-Meldung' );
+unset( $_GET['kontaktdaten'] );
+
+// Erledigt + automatisch löschen + Datenschutz-Werkzeuge
+sgnl_kd_set_status( $kd_id, 'erledigt' );
+t_eq( get_post_meta( $kd_id, '_sgnl_kd_status', true ), 'erledigt', 'Als erledigt markiert' );
+t_ok( (int) get_post_meta( $kd_id, '_sgnl_kd_erledigt', true ) > 0 && 'admin' === get_post_meta( $kd_id, '_sgnl_kd_erledigt_von', true ), '… mit Datum und Bearbeiter' );
+t_ok( (bool) preg_match( '/\(' . preg_quote( wp_date( 'd.m.Y' ), '/' ) . '\) Tj ET\n[^\n]*\(admin\) Tj/', gzuncompress_all( sgnl_kd_pdf( $kd_id ) ) ), 'PDF: Übernahmedatum und Bearbeiter eingetragen' );
+t_eq( sgnl_kd_count_new(), 1, 'Zähler: nur noch die zweite Meldung ist neu' );
+$exp = apply_filters( 'wp_privacy_personal_data_exporters', array() );
+$ex  = call_user_func( $exp['sgnl-kontaktdaten']['callback'], 'max@example.org', 1 );
+t_eq( count( $ex['data'] ), 1, 'Datenschutz-Export findet die Meldung zur E-Mail-Adresse' );
+t_eq( sgnl_kd_cleanup(), 0, 'Löschen: frisch erledigte Meldung bleibt' );
+t_eq( sgnl_kd_cleanup( time() + 181 * DAY_IN_SECONDS ), 1, 'Löschen: nach 180 Tagen endgültig gelöscht' );
+t_ok( null === get_post( $kd_id ) && get_post( $kd_id2 ), '… die offene Meldung bleibt' );
+t_ok( (bool) wp_next_scheduled( 'sgnl_kd_cleanup' ), 'Täglicher Löschlauf ist eingeplant' );
+
+// Seite anlegen (für HTTP- und Browser-Tests)
+$kd_page = sgnl_kd_create_page();
+t_ok( $kd_page && false !== strpos( get_post_field( 'post_content', $kd_page ), '<!-- wp:sgnl/kontaktdaten /-->' ), 'Seite „Kontaktdaten ändern“ wird angelegt' );
+t_eq( sgnl_kd_create_page(), $kd_page, '… nur einmal' );
+t_eq( sgnl_kd_find_page(), $kd_page, 'Einstellungen finden die Seite' );
+$urls[] = wp_make_link_relative( get_permalink( $kd_page ) );
+
+/* =========================================================================
  * Theme
  * ====================================================================== */
 t_section( 'Theme' );
@@ -868,7 +1037,7 @@ if ( function_exists( 'sgnl_first_section_color' ) ) {
  * ====================================================================== */
 $urls = array_merge( array( '/', '/terminplan/', '/archiv/archiv-' . $y2 . '/', '/wp-json/sgnl/v1/live', '/?sgnl-terminplan=pdf' ), $urls );
 file_put_contents( __DIR__ . '/ci/urls.txt', implode( "\n", $urls ) . "\n" );
-$ids = array( $tp_page, $archiv_page, $root->ID, $yp->ID, $dlp->ID, $db->ID, $post_with_link, $tp_id, $anns[1]->ID, $teams ); // Mannschaften muss am Ende stehen (e2e)
+$ids = array( $tp_page, $archiv_page, $root->ID, $yp->ID, $dlp->ID, $db->ID, $post_with_link, $tp_id, $anns[1]->ID, $kd_page, $teams ); // Mannschaften muss am Ende stehen (e2e)
 file_put_contents( __DIR__ . '/ci/editor-ids.txt', implode( ' ', $ids ) . "\n" );
 
 $t = $GLOBALS['sgnl_t'];
