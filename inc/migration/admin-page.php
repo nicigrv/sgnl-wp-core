@@ -135,6 +135,10 @@ function sgnl_migration_page() {
 				? array( 'success', sprintf( __( 'Mediathek-Ordner: %1$d neue Ordner, %2$d Zuordnungen aus FileBird übernommen.', 'sgnl-core' ), $r['folders'], $r['files'] ) )
 				: array( 'error', __( 'Keine FileBird-Daten gefunden.', 'sgnl-core' ) );
 		}
+		if ( 'log_import' === $action && function_exists( 'sgnl_log_import_sh_all' ) ) {
+			$n = sgnl_log_import_sh_all( 25 );
+			$messages[] = array( 'success', sprintf( __( 'Protokoll: %d weitere Einträge aus Simple History übernommen.', 'sgnl-core' ), $n ) );
+		}
 		if ( 'cleanup' === $action ) {
 			if ( empty( $_POST['sgnl_cleanup_ok'] ) ) {
 				$messages[] = array( 'error', __( 'Bitte bestätige das Aufräumen.', 'sgnl-core' ) );
@@ -272,6 +276,9 @@ function sgnl_migration_page() {
 		<?php
 		if ( function_exists( 'sgnl_mf_migration_card' ) ) {
 			sgnl_mf_migration_card();
+		}
+		if ( function_exists( 'sgnl_log_migration_card' ) ) {
+			sgnl_log_migration_card();
 		}
 		?>
 

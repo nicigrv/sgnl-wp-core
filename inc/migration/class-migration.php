@@ -34,6 +34,8 @@ class SGNL_Migration {
 			'disable-comments/disable-comments.php'       => __( 'Kommentare aus → eingebaut', 'sgnl-core' ),
 			'filebird/filebird.php'                       => __( 'Mediathek-Ordner → eingebaut (Ordner werden übernommen, siehe Schritt 8)', 'sgnl-core' ),
 			'filebird-pro/filebird.php'                   => __( 'Mediathek-Ordner → eingebaut (Ordner werden übernommen, siehe Schritt 8)', 'sgnl-core' ),
+			'simple-history/index.php'                    => __( 'Protokoll → eingebaut (Einträge werden übernommen, siehe Schritt 9)', 'sgnl-core' ),
+			'wp-super-cache/wp-cache.php'                 => __( 'Seiten-Cache → eingebaut (Einstellungen → Seiten-Cache)', 'sgnl-core' ),
 			'host-webfonts-local/host-webfonts-local.php' => __( 'Schriften liegen jetzt im Theme', 'sgnl-core' ),
 			'feed-them-social/feed-them-social.php'       => __( 'wurde nicht genutzt', 'sgnl-core' ),
 			'mainwp-child/mainwp-child.php'               => __( 'nicht mehr benötigt (Verwaltung über ManageWP)', 'sgnl-core' ),
@@ -316,7 +318,12 @@ class SGNL_Migration {
 	public static function leftover_tables() {
 		global $wpdb;
 		$all  = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix ) . '%' ) );
-		$keep = array( 'commentmeta', 'comments', 'links', 'options', 'postmeta', 'posts', 'term_relationships', 'term_taxonomy', 'termmeta', 'terms', 'usermeta', 'users', 'simple_history', 'simple_history_contexts' );
+		$keep = array( 'commentmeta', 'comments', 'links', 'options', 'postmeta', 'posts', 'term_relationships', 'term_taxonomy', 'termmeta', 'terms', 'usermeta', 'users', 'sgnl_log' );
+		// Simple-History-Tabellen erst zum Löschen anbieten, wenn alles übernommen ist und Simple History aus ist
+		if ( ! get_option( 'sgnl_log_sh_done' ) || ( function_exists( 'sgnl_log_sh_active' ) && sgnl_log_sh_active() ) ) {
+			$keep[] = 'simple_history';
+			$keep[] = 'simple_history_contexts';
+		}
 		// FileBird-Tabellen erst zum Löschen anbieten, wenn die Ordner übernommen sind und FileBird aus ist
 		$fbv_done = is_array( get_option( 'sgnl_mf_fbv_import' ) ) && isset( get_option( 'sgnl_mf_fbv_import' )['time'] );
 		if ( ! $fbv_done || ( function_exists( 'sgnl_mf_filebird_active' ) && sgnl_mf_filebird_active() ) ) {

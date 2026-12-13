@@ -10,7 +10,7 @@ Ergebnis: eigenes Theme ohne Mesmerize, alle Inhalte als normale WordPress-Blöc
 | SG Neptun Funktionen (neu) | Tabellen-Verwaltung, Cookie-Banner, Hinweise/Popups, Weiterleitungen, iFrame-Block, Kommentare aus, Umstellung |
 | Contact Form 7 | die 4 Formulare |
 | ManageWP Worker | Verwaltung über ManageWP Orion |
-| Simple History, Media Cleaner | Verwaltung |
+| Media Cleaner | Verwaltung |
 | greylo-login, greylo-chatwoot, sgnl-microsoft-login | eigene Plugins |
 
 ## Reihenfolge (ca. 15 Minuten)
@@ -235,3 +235,17 @@ umsortieren (oberer/unterer Rand = davor/danach, Mitte = hinein, auf „Alle Dat
 „…“ oder Rechtsklick: Unterordner anlegen, umbenennen, löschen (Dateien bleiben erhalten). Tastatur: F2
 umbenennen, Entf löschen. Ordner anlegen/ändern dürfen Redakteure und Administratoren, einsortieren alle,
 die Dateien hochladen dürfen.
+
+## Protokoll und Seiten-Cache (ab Version 1.16.0, ersetzen Simple History und ein Cache-Plugin)
+1. Plugin aktualisieren. Ab dann schreibt das eigene **Protokoll** mit (Dashboard → Protokoll). Die alten
+   Einträge aus Simple History werden beim Aufrufen des Dashboards nach und nach übernommen
+   (Werkzeuge → SG Neptun Umstellung, Schritt 9 zeigt den Stand).
+2. Schritt 3: **Simple History deaktivieren** (der Rest wird dabei übernommen), danach löschen.
+   Die alten Tabellen (`…simple_history…`) können später bei „Aufräumen“ gelöscht werden.
+3. Der **Seiten-Cache** ist sofort an. Einstellungen → Seiten-Cache → „Auslieferung testen“ zeigt, ob der Server
+   die Seiten direkt ausliefert (am schnellsten) oder das Plugin. Ein anderes Cache-Plugin (WP Super Cache, W3 Total
+   Cache …) nicht zusätzlich verwenden.
+4. Prüfen: eine Seite **abgemeldet** (z. B. im privaten Fenster) zweimal aufrufen; im Quelltext steht ganz unten
+   „SG Neptun Seiten-Cache“. Angemeldet merkst du vom Cache nichts – du siehst immer den aktuellen Stand.
+   Nach Änderungen leert sich der Cache von selbst; falls nötig oben in der Werkzeugleiste „Cache leeren“.
+

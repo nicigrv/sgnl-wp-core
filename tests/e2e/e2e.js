@@ -415,6 +415,29 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       page.off('console', onCon);
       jsErr.length ? fail('Mediathek: JS-Fehler: ' + jsErr.join(' | ')) : ok('Mediathek: keine JS-Fehler');
     }
+    // Protokoll (ersetzt Simple History) + Seiten-Cache
+    {
+      await page.goto(`${BASE}/wp-admin/index.php?page=sgnl-protokoll`, { waitUntil: 'networkidle' });
+      const rows = await page.$$eval('.sgnl-log__table tbody tr', r => r.map(x => x.textContent));
+      rows.length >= 10 ? ok('Protokoll: ' + rows.length + ' Einträge auf der ersten Seite') : fail('Protokoll: nur ' + rows.length + ' Einträge');
+      rows.some(t => /aus Simple History/.test(t)) ? ok('Protokoll: übernommene Simple-History-Einträge') : fail('Protokoll: keine Simple-History-Einträge');
+      rows.some(t => /admin hat sich angemeldet/.test(t)) ? ok('Protokoll: Anmeldung aus dem Browser-Test steht drin') : fail('Protokoll: Anmeldung fehlt');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-protokoll.png'), fullPage: true });
+      await page.selectOption('#sgnl-log-area', 'anmeldung');
+      await Promise.all([page.waitForNavigation(), page.click('.sgnl-log__filters button')]);
+      const areas = await page.$$eval('.sgnl-log__table tbody .sgnl-log__area', a => [...new Set(a.map(x => x.textContent.trim()))]);
+      areas.length === 1 && areas[0] === 'Anmeldung' ? ok('Protokoll: Filter nach Bereich') : fail('Protokoll-Filter: ' + areas.join(', '));
+      const csv = await page.getAttribute('a.button:has-text("CSV")', 'href');
+      const res = await page.request.get(csv);
+      (res.headers()['content-type'] || '').includes('text/csv') && (await res.text()).includes('Anmeldung') ? ok('Protokoll: CSV-Export') : fail('Protokoll: CSV ' + res.status());
+      await page.goto(`${BASE}/wp-admin/index.php`, { waitUntil: 'networkidle' });
+      (await page.locator('#sgnl_log_widget .sgnl-log__row').count()) > 0 ? ok('Dashboard: Widget „Protokoll“') : fail('Dashboard: Widget fehlt');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-dashboard-protokoll.png'), fullPage: false });
+      await page.goto(`${BASE}/wp-admin/options-general.php?page=sgnl-cache`, { waitUntil: 'networkidle' });
+      (await page.isChecked('input[name="sgnl_cache_enabled"]')) && (await page.content()).includes(' im Cache.') ? ok('Einstellungen → Seiten-Cache: eingeschaltet, Anzahl sichtbar') : fail('Einstellungen → Seiten-Cache');
+      (await page.locator('#wp-admin-bar-sgnl-cache').count()) ? ok('Werkzeugleiste: „Cache leeren“') : fail('Werkzeugleiste: „Cache leeren“ fehlt');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-seiten-cache.png'), fullPage: true });
+    }
     // Termin-Formular
     await page.goto(`${BASE}/wp-admin/post-new.php?post_type=sgnl_event`, { waitUntil: 'networkidle' });
     (await page.isVisible('#sgnl-ev-start')) ? ok('Termin-Formular öffnet') : fail('Termin-Formular fehlt');

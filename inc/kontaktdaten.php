@@ -617,6 +617,9 @@ add_action( 'template_redirect', function () {
  * @return string
  */
 function sgnl_kd_render( $attrs = array() ) {
+	if ( function_exists( 'sgnl_cache_skip' ) ) {
+		sgnl_cache_skip(); // Formular mit persönlichen Daten nie cachen
+	}
 	wp_enqueue_style( 'sgnl-kontaktdaten' );
 	$s      = sgnl_kd_settings();
 	$align  = ! empty( $attrs['align'] ) ? ' align' . sanitize_html_class( $attrs['align'] ) : '';

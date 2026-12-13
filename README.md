@@ -12,6 +12,13 @@ Vereinsfunktionen für [sgnl.de](https://sgnl.de), gehört zum Theme
 - **Mediathek-Ordner** (ersetzt FileBird): Ordnerbaum links in Medien → Mediathek (Raster und Liste)
   und in der Medienauswahl im Editor, Dateien und Ordner per Drag & Drop verschieben, Uploads landen im
   gewählten Ordner, Feld „Ordner“ in den Datei-Details. Bestehende FileBird-Ordner werden automatisch übernommen.
+- **Protokoll** (ersetzt Simple History): Dashboard → Protokoll und Dashboard-Widget – Anmeldungen, Inhalte,
+  Medien, Benutzer, Plugins/Themes/Updates, wichtige Einstellungen und Menüs; IP gekürzt, Aufbewahrung einstellbar,
+  CSV-Export. Einträge aus Simple History werden übernommen.
+- **Seiten-Cache** (wie WP Super Cache): fertige HTML-Seiten für Besucher ohne Anmeldung, direkt von Apache
+  ausgeliefert (.htaccess), sonst vom Plugin; leert sich bei Änderungen und täglich um Mitternacht.
+  Einstellungen → Seiten-Cache, „Cache leeren“ in der Werkzeugleiste. Eigene Seiten ausnehmen: `sgnl_cache_skip()`
+  bzw. `DONOTCACHEPAGE`.
 - **Weiterleitungen** (Werkzeuge → Weiterleitungen)
 - Block **„Eingebettete Seite (iFrame)“**
 - Kommentare überall aus

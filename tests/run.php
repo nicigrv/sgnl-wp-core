@@ -1149,6 +1149,134 @@ sgnl_mf_assign( array( $mf['Logo'] ), 0 );
 file_put_contents( __DIR__ . '/ci/mf.json', wp_json_encode( array( 'training' => $by['Training']['id'], 'ziel' => $ziel, 'masters' => $by['Training (2)']['id'] ) ) );
 
 /* =========================================================================
+ * Protokoll (ersetzt Simple History)
+ * ====================================================================== */
+t_section( 'Protokoll' );
+$lt = $wpdb->prefix . 'sgnl_log';
+t_eq( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $lt ) ), $lt, 'Tabelle für das Protokoll ist angelegt' );
+t_ok( isset( SGNL_Migration::replaced_plugins()['simple-history/index.php'] ), 'Simple History steht bei den ersetzten Plugins' );
+t_eq( sgnl_log_anonymize_ip( '203.0.113.77' ), '203.0.113.0', 'IPv4 wird gekürzt' );
+t_eq( sgnl_log_anonymize_ip( '2001:db8:1:2:3:4:5:6' ), '2001:db8:1:2::', 'IPv6 wird gekürzt' );
+$last_log = function ( $where = '1=1' ) use ( $wpdb, $lt ) {
+	return $wpdb->get_row( "SELECT * FROM {$lt} WHERE {$where} ORDER BY id DESC LIMIT 1" ); // phpcs:ignore
+};
+$lp = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Protokoll-Test' ) );
+$r  = $last_log( "object_id = {$lp} AND area = 'inhalt'" );
+t_has( $r ? $r->message : '', '„Protokoll-Test“ erstellt und veröffentlicht', 'Neue Seite wird protokolliert' );
+t_ok( $r && 1 === (int) $r->user_id && '' !== $r->user_name, '… mit Benutzer' );
+wp_update_post( array( 'ID' => $lp, 'post_content' => 'a' ) );
+wp_update_post( array( 'ID' => $lp, 'post_content' => 'b' ) );
+$r = $last_log( "object_id = {$lp} AND action = 'post_updated'" );
+t_ok( $r && 2 === (int) $r->count && false !== strpos( $r->message, '„Protokoll-Test“ bearbeitet' ), 'Mehrfaches Speichern = ein Eintrag mit Zähler (×2)' );
+wp_trash_post( $lp );
+t_has( $last_log( "object_id = {$lp}" )->message, 'in den Papierkorb gelegt', 'Papierkorb wird protokolliert' );
+do_action( 'wp_login', 'admin', get_user_by( 'id', 1 ) );
+t_eq( $last_log( "action = 'user_logged_in'" )->area, 'anmeldung', 'Anmeldung wird protokolliert' );
+do_action( 'wp_login_failed', 'gibtsnicht' );
+do_action( 'wp_login_failed', 'gibtsnicht' );
+$r = $last_log( "action = 'user_unknown_login_failed'" );
+t_ok( $r && 2 === (int) $r->count && 'warning' === $r->level && false !== strpos( $r->message, '„gibtsnicht“' ), 'Fehlgeschlagene Anmeldungen zusammengefasst (×2, Warnung)' );
+do_action( 'activated_plugin', 'hello.php' );
+t_has( $last_log( "action = 'plugin_activated'" )->message, 'Plugin „hello.php“ aktiviert', 'Plugin aktiviert wird protokolliert' );
+require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+require_once ABSPATH . 'wp-admin/includes/screen.php';
+set_current_screen( 'options-general' );
+$old_name = get_option( 'blogname' );
+update_option( 'blogname', 'Neuer Titel' );
+t_has( $last_log( "action = 'option_updated'" )->message, '„Neuer Titel“', 'Geänderte Grundeinstellung mit altem und neuem Wert' );
+update_option( 'blogname', $old_name );
+$GLOBALS['current_screen'] = null;
+$q = sgnl_log_query( array( 'area' => 'anmeldung' ) );
+t_ok( $q['total'] >= 2 && ! array_filter( $q['rows'], function ( $x ) { return 'anmeldung' !== $x->area; } ), 'Filter nach Bereich' );
+$q = sgnl_log_query( array( 's' => 'gibtsnicht' ) );
+t_eq( $q['total'], 1, 'Suche' );
+$wpdb->insert( $lt, array( 'created' => gmdate( 'Y-m-d H:i:s', time() - 400 * DAY_IN_SECONDS ), 'updated' => gmdate( 'Y-m-d H:i:s', time() - 400 * DAY_IN_SECONDS ), 'area' => 'sonstiges', 'action' => 'alt', 'message' => 'uralt' ) );
+t_ok( sgnl_log_purge() >= 1 && null === $last_log( "message = 'uralt'" ), 'Alte Einträge werden gelöscht' );
+
+// Übernahme aus Simple History (Tabellen wie Simple History 5)
+$sh  = $wpdb->prefix . 'simple_history';
+$shc = $wpdb->prefix . 'simple_history_contexts';
+$wpdb->query( "CREATE TABLE IF NOT EXISTS `{$sh}` ( id bigint(20) NOT NULL AUTO_INCREMENT, date datetime NOT NULL, logger varchar(30) DEFAULT NULL, level varchar(20) DEFAULT NULL, message varchar(255) DEFAULT NULL, occasionsID varchar(32) DEFAULT NULL, initiator varchar(16) DEFAULT NULL, PRIMARY KEY (id), KEY date (date) )" );
+$wpdb->query( "CREATE TABLE IF NOT EXISTS `{$shc}` ( context_id bigint(20) unsigned NOT NULL AUTO_INCREMENT, history_id bigint(20) unsigned NOT NULL, `key` varchar(255) DEFAULT NULL, value longtext, PRIMARY KEY (context_id), KEY history_id (history_id) )" );
+$sh_rows = array(
+	array( 3, 'SimplePostLogger', 'info', 'Updated {post_type} "{post_title}"', 'wp_user', array( '_message_key' => 'post_updated', 'post_type' => 'page', 'post_title' => 'Über uns', 'post_id' => $lp, '_user_id' => 1, '_user_login' => 'admin', '_server_remote_addr' => '198.51.100.23' ) ),
+	array( 3, 'SimpleUserLogger', 'info', 'Logged in', 'wp_user', array( '_message_key' => 'user_logged_in', '_user_id' => 1, '_user_login' => 'admin' ) ),
+	array( 2, 'SimpleUserLogger', 'warning', 'Failed to login with username "{login}" (incorrect password entered)', 'web_user', array( '_message_key' => 'user_login_failed', 'login' => 'admin', '_server_remote_addr' => '198.51.100.99' ) ),
+	array( 2, 'SimplePluginLogger', 'info', 'Updated plugin "{plugin_name}" to version {plugin_version}', 'wp_user', array( '_message_key' => 'plugin_updated', 'plugin_name' => 'Contact Form 7', 'plugin_version' => '6.2.6', '_user_id' => 1 ) ),
+	array( 1, 'SimpleMediaLogger', 'info', 'Created {post_type} "{attachment_title}"', 'wp_user', array( '_message_key' => 'attachment_created', 'attachment_title' => 'Logo.png', '_user_id' => 1 ) ),
+	array( 1, 'SimpleLogger', 'info', 'Custom {thing} happened', 'wp', array( 'thing' => 'Ding' ) ),
+	array( -1, 'SimpleUserLogger', 'info', 'Logged in', 'wp_user', array( '_message_key' => 'user_logged_in', '_user_id' => 1 ) ), // nach dem Start des eigenen Protokolls
+);
+foreach ( $sh_rows as $x ) {
+	$wpdb->insert( $sh, array( 'date' => gmdate( 'Y-m-d H:i:s', time() - $x[0] * DAY_IN_SECONDS ), 'logger' => $x[1], 'level' => $x[2], 'message' => $x[3], 'initiator' => $x[4], 'occasionsID' => md5( $x[3] ) ) );
+	$hid = $wpdb->insert_id;
+	foreach ( $x[5] as $k => $v ) {
+		$wpdb->insert( $shc, array( 'history_id' => $hid, 'key' => $k, 'value' => $v ) );
+	}
+}
+delete_option( 'sgnl_log_sh_done' );
+delete_option( 'sgnl_log_sh_none' );
+$imp = sgnl_log_import_sh();
+t_ok( 6 === $imp['imported'] && $imp['done'], 'Simple History: 6 Einträge übernommen (der nach dem Start des eigenen Protokolls nicht – sonst doppelt)' );
+$shm = $wpdb->get_col( "SELECT message FROM {$lt} WHERE source = 'simple_history' ORDER BY source_id" ); // phpcs:ignore
+t_has( $shm[0] ?? '', '„Über uns“ bearbeitet', 'Simple History: Meldung auf Deutsch (Inhalt)' );
+t_eq( $shm[1] ?? '', 'admin hat sich angemeldet', 'Simple History: Anmeldung auf Deutsch' );
+t_eq( $shm[2] ?? '', 'Anmeldung als „admin“ fehlgeschlagen (falsches Passwort)', 'Simple History: fehlgeschlagene Anmeldung' );
+t_eq( $shm[3] ?? '', 'Plugin „Contact Form 7“ auf Version 6.2.6 aktualisiert', 'Simple History: Plugin-Update' );
+t_eq( $shm[4] ?? '', 'Datei „Logo.png“ hochgeladen', 'Simple History: Medien' );
+t_eq( $shm[5] ?? '', 'Custom Ding happened', 'Simple History: unbekannte Meldung mit eingesetzten Werten' );
+$r = $last_log( "source = 'simple_history' AND action = 'post_updated'" );
+t_ok( $r && 1 === (int) $r->user_id && '198.51.100.0' === $r->ip && 'inhalt' === $r->area && $r->created < gmdate( 'Y-m-d H:i:s', time() - 2 * DAY_IN_SECONDS ), 'Simple History: Benutzer, gekürzte IP, Bereich und Datum übernommen' );
+t_eq( $last_log( "source = 'simple_history' AND action = 'user_login_failed'" )->area, 'anmeldung', 'Simple History: Anmeldungen im Bereich „Anmeldung“' );
+$imp2 = sgnl_log_import_sh();
+t_eq( $imp2['imported'], 0, 'Zweite Übernahme legt nichts doppelt an' );
+t_ok( isset( SGNL_Migration::leftover_tables()[ $sh ] ) && ! SGNL_Migration::leftover_tables()[ $sh ]['default'], 'Aufräumen: Simple-History-Tabelle wird angeboten, aber nicht vorausgewählt' );
+
+/* =========================================================================
+ * Seiten-Cache
+ * ====================================================================== */
+t_section( 'Seiten-Cache' );
+$ch = (string) wp_parse_url( home_url(), PHP_URL_HOST ) . ( wp_parse_url( home_url(), PHP_URL_PORT ) ? ':' . wp_parse_url( home_url(), PHP_URL_PORT ) : '' );
+t_ok( sgnl_cache_enabled(), 'Cache ist eingeschaltet' );
+t_eq( sgnl_cache_file( '/terminplan/', $ch, '20261213' ), SGNL_CACHE_DIR . '/20261213/' . $ch . '/terminplan/index.html', 'Dateipfad je Tag, Host und Adresse' );
+t_eq( sgnl_cache_file( '/terminplan/?x=1', $ch ), '', 'Adressen mit „?“ nie' );
+t_eq( sgnl_cache_file( '/terminplan', $ch ), '', 'Ohne Schrägstrich am Ende nie' );
+t_eq( sgnl_cache_file( '/wp-admin/', $ch ), '', 'Verwaltung nie' );
+t_eq( sgnl_cache_file( '/wp-json/sgnl/', $ch ), '', 'Schnittstelle nie' );
+t_eq( sgnl_cache_file( '/x/', 'boese.example.org' ), '', 'Fremde Host-Angabe nie' );
+t_eq( sgnl_cache_file( '/a/../b/', $ch ), '', 'Kein Ausbrechen aus dem Ordner' );
+t_has( sgnl_cache_file( '/%C3%BCber-uns/', $ch, '20261213' ), '/über-uns/index.html', 'Umlaute wie Apache dekodiert' );
+$ht = tempnam( sys_get_temp_dir(), 'ht' );
+file_put_contents( $ht, "# BEGIN WordPress\nRewriteEngine On\nRewriteRule . /index.php [L]\n# END WordPress\n" );
+sgnl_cache_write_htaccess( true, $ht );
+$c = file_get_contents( $ht );
+t_ok( 0 === strpos( $c, '# BEGIN SGNL Cache' ) && strpos( $c, '# BEGIN WordPress' ) > 0, '.htaccess: Regeln stehen vor denen von WordPress' );
+t_has( $c, '%{TIME_YEAR}%{TIME_MON}%{TIME_DAY}', '.htaccess: Tagesordner' );
+t_has( $c, 'wordpress_logged_in_', '.htaccess: Angemeldete bekommen nie den Cache' );
+sgnl_cache_write_htaccess( true, $ht );
+t_eq( substr_count( file_get_contents( $ht ), '# BEGIN SGNL Cache' ), 1, '.htaccess: Regeln nur einmal' );
+sgnl_cache_write_htaccess( false, $ht );
+$c = file_get_contents( $ht );
+t_ok( false === strpos( $c, 'SGNL Cache' ) && 0 === strpos( $c, '# BEGIN WordPress' ), '.htaccess: Regeln wieder entfernt, WordPress-Teil bleibt' );
+@unlink( $ht );
+$cf = sgnl_cache_file( '/cache-test/', $ch );
+t_ok( sgnl_cache_put( $cf, '<html>x</html>' ) && file_exists( $cf ) && file_exists( SGNL_CACHE_DIR . '/.htaccess' ), 'Seite speichern (mit Schutz-.htaccess im Cache-Ordner)' );
+t_ok( sgnl_cache_option_matters( 'sgnl_redirects' ) && sgnl_cache_option_matters( 'sgnl_insta_posts' ) && sgnl_cache_option_matters( 'blogname' ), 'Einstellungen der Website leeren den Cache' );
+t_ok( ! sgnl_cache_option_matters( 'sgnl_log_sh_last' ) && ! sgnl_cache_option_matters( 'sgnl_mf_fbv_seen' ) && ! sgnl_cache_option_matters( 'sgnl_insta' ) && ! sgnl_cache_option_matters( 'cron' ), '… interne Zustände nicht' );
+unset( $GLOBALS['sgnl_cache_purge_queued'] );
+wp_update_post( array( 'ID' => $tp_page, 'post_excerpt' => 'Cache-Test' ) );
+t_ok( ! empty( $GLOBALS['sgnl_cache_purge_queued'] ), 'Änderung an einer veröffentlichten Seite leert den Cache' );
+unset( $GLOBALS['sgnl_cache_purge_queued'] );
+wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'draft', 'post_title' => 'Entwurf' ) );
+t_ok( empty( $GLOBALS['sgnl_cache_purge_queued'] ), 'Entwürfe leeren den Cache nicht' );
+$old = SGNL_CACHE_DIR . '/20200101/' . $ch . '/alt/index.html';
+sgnl_cache_put( $old, '<html>alt</html>' );
+sgnl_cache_purge( true );
+t_ok( ! file_exists( $old ) && file_exists( $cf ), 'Aufräumen: alte Tagesordner weg, heutiger bleibt' );
+sgnl_cache_purge();
+t_ok( ! file_exists( $cf ), 'Cache leeren' );
+
+/* =========================================================================
  * Theme
  * ====================================================================== */
 t_section( 'Theme' );

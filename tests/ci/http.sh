@@ -80,6 +80,22 @@ else
   [ "$sw" = "200" ] && ok "Sprung zur Schwimmerseite" || fail "Schwimmerseite → $sw"
 fi
 
+echo "== Seiten-Cache"
+curl -s -o /dev/null "$BASE/terminplan/"
+curl -s -D /tmp/h2.txt -o /tmp/c2.html "$BASE/terminplan/"
+grep -qi '^x-sgnl-cache: HIT-PHP' /tmp/h2.txt && ok "Zweiter Abruf kommt aus dem Cache" || { fail "Kein Cache-Treffer"; cat /tmp/h2.txt; }
+grep -q 'SG Neptun Seiten-Cache' /tmp/c2.html && grep -q 'sgnl-events\|sgnl-table\|</html>' /tmp/c2.html && ok "Gecachte Seite ist vollständig" || fail "Gecachte Seite unvollständig"
+curl -s -D /tmp/h3.txt -o /dev/null "$BASE/terminplan/?x=1"
+grep -qi '^x-sgnl-cache' /tmp/h3.txt && fail "Adresse mit Parameter kam aus dem Cache" || ok "Adressen mit Parameter nie aus dem Cache"
+curl -s -D /tmp/h4.txt -o /dev/null -H 'Cookie: wordpress_logged_in_test=1' "$BASE/terminplan/"
+grep -qi '^x-sgnl-cache' /tmp/h4.txt && fail "Angemeldet kam aus dem Cache" || ok "Angemeldete nie aus dem Cache"
+KDC=$(grep -m1 'kontaktdaten' "$DIR/urls.txt")
+curl -s -o /dev/null "$BASE$KDC"; curl -s -D /tmp/h5.txt -o /dev/null "$BASE$KDC"
+grep -qi '^x-sgnl-cache' /tmp/h5.txt && fail "Formular „Kontaktdaten ändern“ kam aus dem Cache" || ok "Formular „Kontaktdaten ändern“ nie aus dem Cache"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/gibt-es-nicht-xyz/")
+curl -s -D /tmp/h6.txt -o /dev/null "$BASE/gibt-es-nicht-xyz/"
+[ "$code" = "404" ] && ! grep -qi '^x-sgnl-cache' /tmp/h6.txt && ok "Fehlerseite (404) nie aus dem Cache" || fail "404: $code"
+
 echo "== PHP-Fehlerprotokoll"
 if grep -E 'PHP (Fatal|Parse|Warning|Notice)' /tmp/wp-debug.log; then fail "PHP-Fehler/Warnungen im Protokoll"; else ok "keine PHP-Fehler oder Warnungen"; fi
 

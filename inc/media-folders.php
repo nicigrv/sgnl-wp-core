@@ -640,6 +640,17 @@ function sgnl_mf_ajax() {
 	if ( is_wp_error( $r ) ) {
 		wp_send_json_error( array( 'message' => $r->get_error_message(), 'tree' => sgnl_mf_tree() ) );
 	}
+	if ( function_exists( 'sgnl_log' ) && in_array( $op, array( 'create', 'rename', 'delete' ), true ) ) {
+		$name = 'create' === $op ? sgnl_mf_clean_name( isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '' ) : '';
+		$msgs = array(
+			/* translators: %s: Ordner */
+			'create' => sprintf( __( 'Mediathek-Ordner „%s“ angelegt', 'sgnl-core' ), $name ),
+			/* translators: %s: Ordner */
+			'rename' => sprintf( __( 'Mediathek-Ordner umbenannt in „%s“', 'sgnl-core' ), sgnl_mf_clean_name( isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '' ) ),
+			'delete' => __( 'Mediathek-Ordner gelöscht', 'sgnl-core' ),
+		);
+		sgnl_log( 'medien', 'folder_' . $op, $msgs[ $op ] );
+	}
 	wp_send_json_success( array_merge( $extra, array( 'tree' => sgnl_mf_tree() ) ) );
 }
 
