@@ -10,7 +10,7 @@ Ergebnis: eigenes Theme ohne Mesmerize, alle Inhalte als normale WordPress-Blöc
 | SG Neptun Funktionen (neu) | Tabellen-Verwaltung, Cookie-Banner, Hinweise/Popups, Weiterleitungen, iFrame-Block, Kommentare aus, Umstellung |
 | Contact Form 7 | die 4 Formulare |
 | ManageWP Worker | Verwaltung über ManageWP Orion |
-| Simple History, Media Cleaner, FileBird | Verwaltung |
+| Simple History, Media Cleaner | Verwaltung |
 | greylo-login, greylo-chatwoot, sgnl-microsoft-login | eigene Plugins |
 
 ## Reihenfolge (ca. 15 Minuten)
@@ -218,3 +218,20 @@ Nach Schritt 7 (a und b) läuft alles auf sgnl.de – die Subdomain wird nicht m
 - **Wer sieht die Daten:** nur Administratoren und die neue Rolle **„Mitgliederverwaltung“** (keine Redakteure).
 - **Datenschutz:** Erledigte Meldungen werden nach 180 Tagen automatisch gelöscht (einstellbar). Die Meldungen sind
   in **Werkzeuge → Personenbezogene Daten exportieren/löschen** eingebunden.
+
+## Mediathek-Ordner (ab Version 1.15.0, ersetzt FileBird)
+1. Plugin aktualisieren (Dashboard → Aktualisierungen). Beim ersten Aufruf des Dashboards werden alle
+   FileBird-Ordner samt Unterordnern, Reihenfolge und Zuordnung der Dateien automatisch übernommen.
+2. **Werkzeuge → SG Neptun Umstellung**, Schritt 8 zeigt das Ergebnis. Steht dort ein Hinweis auf den Block
+   „FileBird-Galerie“, die betroffenen Inhalte vorher auf einen normalen Galerie-Block umstellen.
+3. Schritt 3: **FileBird deaktivieren**. Dabei werden die Ordner noch einmal abgeglichen (falls seit der
+   Übernahme in FileBird etwas geändert wurde). Danach steht der neue Ordnerbaum links in der Mediathek.
+4. Mediathek durchklicken; danach FileBird unter Plugins löschen. Die alten Tabellen (`…fbv…`) können
+   später bei „Aufräumen“ gelöscht werden.
+
+Bedienung: Ordner anklicken zeigt dessen Dateien. Dateien auf einen Ordner ziehen (mehrere: vorher
+auswählen bzw. in der Liste anhaken), auf „Ohne Ordner“ ziehen nimmt sie heraus. Ordner per Drag & Drop
+umsortieren (oberer/unterer Rand = davor/danach, Mitte = hinein, auf „Alle Dateien“ = oberste Ebene).
+„…“ oder Rechtsklick: Unterordner anlegen, umbenennen, löschen (Dateien bleiben erhalten). Tastatur: F2
+umbenennen, Entf löschen. Ordner anlegen/ändern dürfen Redakteure und Administratoren, einsortieren alle,
+die Dateien hochladen dürfen.

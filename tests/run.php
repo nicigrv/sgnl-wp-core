@@ -1017,6 +1017,138 @@ t_eq( sgnl_kd_find_page(), $kd_page, 'Einstellungen finden die Seite' );
 $urls[] = wp_make_link_relative( get_permalink( $kd_page ) );
 
 /* =========================================================================
+ * Mediathek-Ordner (ersetzt FileBird)
+ * ====================================================================== */
+t_section( 'Mediathek-Ordner' );
+require_once SGNL_CORE_DIR . 'inc/migration/class-migration.php';
+require_once ABSPATH . 'wp-admin/includes/image.php';
+global $wpdb;
+t_ok( taxonomy_exists( SGNL_MF_TAX ) && is_taxonomy_hierarchical( SGNL_MF_TAX ), 'Ordner-Taxonomie ist registriert (hierarchisch)' );
+t_ok( isset( SGNL_Migration::replaced_plugins()['filebird/filebird.php'] ), 'FileBird steht bei den ersetzten Plugins' );
+
+// Testbilder (echte PNGs, damit die Mediathek Vorschaubilder zeigt)
+$mf = array();
+foreach ( array( 'Training-1', 'Training-2', 'Wettkampf-1', 'Wettkampf-2', 'Fest-1', 'Logo' ) as $i => $n ) {
+	$im = imagecreatetruecolor( 300, 200 );
+	imagefilledrectangle( $im, 0, 0, 299, 199, imagecolorallocate( $im, 31 + $i * 30, 68 + $i * 10, 184 - $i * 20 ) );
+	imagestring( $im, 5, 24, 90, $n, imagecolorallocate( $im, 255, 255, 255 ) );
+	ob_start();
+	imagepng( $im );
+	$png = ob_get_clean();
+	imagedestroy( $im );
+	$up  = wp_upload_bits( 'sgnl-mf-' . strtolower( $n ) . '.png', null, $png );
+	$aid = wp_insert_attachment( array( 'post_title' => $n, 'post_mime_type' => 'image/png', 'post_status' => 'inherit' ), $up['file'] );
+	wp_update_attachment_metadata( $aid, wp_generate_attachment_metadata( $aid, $up['file'] ) );
+	$mf[ $n ] = (int) $aid;
+}
+
+// FileBird-Tabellen wie im Original (FileBird 6)
+$fbv = $wpdb->prefix . 'fbv';
+$fbr = $wpdb->prefix . 'fbv_attachment_folder';
+$wpdb->query( "CREATE TABLE IF NOT EXISTS `{$fbv}` ( id int(11) NOT NULL AUTO_INCREMENT, name varchar(250) NOT NULL, parent int(11) NOT NULL DEFAULT 0, type int(2) NOT NULL DEFAULT 0, ord int(11) NULL DEFAULT 0, created_by int(11) NULL DEFAULT 0, PRIMARY KEY (id) )" );
+$wpdb->query( "CREATE TABLE IF NOT EXISTS `{$fbr}` ( folder_id int(11) unsigned NOT NULL, attachment_id bigint(20) unsigned NOT NULL, UNIQUE KEY folder_id (folder_id, attachment_id) )" );
+foreach ( array(
+	array( 1, 'Training', 0, 1, 0 ),
+	array( 2, 'Wettkämpfe', 0, 0, 0 ),
+	array( 3, '2025', 2, 0, 0 ),
+	array( 4, '2026', 2, 1, 0 ),
+	array( 5, 'Training', 0, 2, 2 ),    // gleicher Name auf gleicher Ebene (FileBird „je Nutzer“)
+	array( 6, 'Verwaist', 99, 3, 0 ),   // übergeordneter Ordner fehlt
+	array( 7, 'Fest &amp; Feier', 4, 0, 0 ),
+) as $r ) {
+	$wpdb->insert( $fbv, array( 'id' => $r[0], 'name' => $r[1], 'parent' => $r[2], 'type' => 0, 'ord' => $r[3], 'created_by' => $r[4] ) );
+}
+foreach ( array( array( 1, 'Training-1' ), array( 1, 'Training-2' ), array( 3, 'Wettkampf-1' ), array( 4, 'Wettkampf-2' ), array( 7, 'Fest-1' ) ) as $r ) {
+	$wpdb->insert( $fbr, array( 'folder_id' => $r[0], 'attachment_id' => $mf[ $r[1] ] ) );
+}
+$wpdb->insert( $fbr, array( 'folder_id' => 1, 'attachment_id' => 999999 ) ); // gelöschte Datei
+
+$res = sgnl_mf_import_filebird( false );
+t_eq( $res['folders'], 7, 'FileBird: alle 7 Ordner übernommen' );
+t_eq( $res['files'], 5, 'FileBird: 5 Zuordnungen übernommen (gelöschte Datei übersprungen)' );
+$by = array();
+foreach ( sgnl_mf_folders() as $f ) {
+	$by[ $f['name'] ] = $f;
+}
+$top = array_values( array_map( function ( $f ) { return $f['name']; }, array_filter( sgnl_mf_folders(), function ( $f ) { return 0 === $f['parent']; } ) ) );
+t_eq( $top, array( 'Wettkämpfe', 'Training', 'Training (2)', 'Verwaist' ), 'Oberste Ebene in FileBird-Reihenfolge, doppelter Name eindeutig gemacht, verwaister Ordner oben' );
+t_ok( isset( $by['2026'], $by['Fest & Feier'] ) && $by['2026']['parent'] === $by['Wettkämpfe']['id'] && $by['Fest & Feier']['parent'] === $by['2026']['id'], 'Unterordner (auch zweite Ebene) hängen richtig, „&“ korrekt' );
+t_eq( sgnl_mf_folder_of( $mf['Training-1'] ), $by['Training']['id'], 'Datei liegt im übernommenen Ordner' );
+t_eq( $by['Training']['count'], 2, 'Zähler: Training hat 2 Dateien' );
+t_eq( $by['Wettkämpfe']['count'], 0, 'Zähler zählt nur direkte Dateien (wie FileBird)' );
+$tree = sgnl_mf_tree();
+t_eq( $tree['total'] - $tree['none'], 5, 'Alle Dateien / ohne Ordner stimmen' );
+$res2 = sgnl_mf_import_filebird( false );
+t_ok( 0 === $res2['folders'] && 0 === $res2['files'], 'Zweite Übernahme legt nichts doppelt an' );
+t_ok( isset( SGNL_Migration::leftover_tables()[ $fbv ] ) && ! SGNL_Migration::leftover_tables()[ $fbv ]['default'], 'Aufräumen: FileBird-Tabelle wird angeboten, aber nicht vorausgewählt' );
+
+// Anlegen, Umbenennen, Verschieben
+$jugend = sgnl_mf_create( 'Jugend' );
+t_ok( is_int( $jugend ) && $jugend > 0, 'Ordner anlegen' );
+t_eq( get_term( sgnl_mf_create( 'Training' ), SGNL_MF_TAX )->name, 'Training (3)', 'Gleicher Name wird eindeutig gemacht' );
+$bambini = sgnl_mf_create( 'Bambini', $jugend );
+t_eq( (int) get_term( $bambini, SGNL_MF_TAX )->parent, $jugend, 'Unterordner anlegen' );
+t_ok( is_wp_error( sgnl_mf_create( '   ' ) ), 'Leerer Name wird abgelehnt' );
+t_ok( true === sgnl_mf_rename( $by['Training (2)']['id'], 'Masters' ) && 'Masters' === get_term( $by['Training (2)']['id'], SGNL_MF_TAX )->name, 'Umbenennen' );
+t_ok( is_wp_error( sgnl_mf_move( $by['Wettkämpfe']['id'], $by['2026']['id'] ) ), 'Ordner kann nicht in eigenen Unterordner' );
+t_ok( true === sgnl_mf_move( $bambini, 0, array( $bambini ) ), 'Ordner auf oberste Ebene verschieben' );
+$top = array_values( array_map( function ( $f ) { return $f['name']; }, array_filter( sgnl_mf_folders(), function ( $f ) { return 0 === $f['parent']; } ) ) );
+t_eq( $top[0], 'Bambini', '… an die gewünschte Position (ganz oben)' );
+
+// Dateien einsortieren
+t_eq( sgnl_mf_assign( array( $mf['Logo'] ), $bambini ), 1, 'Datei in Ordner legen' );
+t_eq( sgnl_mf_folder_of( $mf['Logo'] ), $bambini, '… liegt dort' );
+sgnl_mf_assign( array( $mf['Logo'] ), 0 );
+t_eq( sgnl_mf_folder_of( $mf['Logo'] ), 0, 'Datei aus dem Ordner nehmen' );
+
+// Filter der Mediathek (wie admin-ajax „query-attachments“)
+$mf_query = function ( $value ) {
+	$_REQUEST['query'] = array( 'sgnl_ordner' => (string) $value );
+	$args              = apply_filters( 'ajax_query_attachments_args', array( 'post_type' => 'attachment', 'post_status' => 'inherit,private', 'posts_per_page' => -1, 'fields' => 'ids' ) );
+	unset( $_REQUEST['query'] );
+	$ids = array_map( 'intval', get_posts( $args ) );
+	sort( $ids );
+	return $ids;
+};
+$exp = array( $mf['Training-1'], $mf['Training-2'] );
+sort( $exp );
+t_eq( $mf_query( $by['Training']['id'] ), $exp, 'Filter: Ordner zeigt genau seine Dateien' );
+$none = $mf_query( -1 );
+t_ok( in_array( $mf['Logo'], $none, true ) && ! in_array( $mf['Training-1'], $none, true ), 'Filter: „Ohne Ordner“' );
+t_eq( $mf_query( $by['Wettkämpfe']['id'] ), array(), 'Filter: Unterordner-Dateien nicht im übergeordneten Ordner' );
+
+// JSON, Feld in den Details, Upload in Ordner
+t_eq( wp_prepare_attachment_for_js( $mf['Training-1'] )['sgnlOrdner'], $by['Training']['id'], 'Ordner steht im JSON der Datei' );
+$fields = apply_filters( 'attachment_fields_to_edit', array(), get_post( $mf['Training-1'] ) );
+t_has( $fields['sgnl_ordner']['html'] ?? '', '— Fest &amp; Feier', 'Feld „Ordner“ in den Datei-Details mit eingerückten Unterordnern' );
+apply_filters( 'attachment_fields_to_save', get_post( $mf['Logo'], ARRAY_A ), array( 'sgnl_ordner' => (string) $jugend ) );
+t_eq( sgnl_mf_folder_of( $mf['Logo'] ), $jugend, 'Feld „Ordner“ speichert' );
+$_POST['sgnl_ordner'] = (string) $bambini;
+$upl                  = wp_insert_attachment( array( 'post_title' => 'Upload', 'post_mime_type' => 'image/png', 'post_status' => 'inherit' ), 'upload-test.png' );
+unset( $_POST['sgnl_ordner'] );
+t_eq( sgnl_mf_folder_of( $upl ), $bambini, 'Upload landet im gewählten Ordner' );
+wp_delete_attachment( $upl, true );
+
+// Löschen: Unterordner mit, Dateien bleiben
+$n = sgnl_mf_delete( $by['Wettkämpfe']['id'] );
+t_eq( $n, 4, 'Ordner samt 3 Unterordnern gelöscht' );
+t_ok( get_post( $mf['Wettkampf-2'] ) && 0 === sgnl_mf_folder_of( $mf['Wettkampf-2'] ), 'Dateien bleiben erhalten (jetzt ohne Ordner)' );
+$res3 = sgnl_mf_import_filebird( false );
+t_eq( $res3['folders'], 0, 'Erneute Übernahme holt hier gelöschte Ordner nicht zurück' );
+
+// FileBird als Vorlage (solange FileBird aktiv ist): Änderung dort wird übernommen
+$wpdb->update( $fbr, array( 'folder_id' => 5 ), array( 'attachment_id' => $mf['Training-2'] ) );
+$wpdb->insert( $fbv, array( 'id' => 8, 'name' => 'Neu in FileBird', 'parent' => 1, 'ord' => 0 ) );
+$res4 = sgnl_mf_import_filebird( true );
+t_ok( 1 === $res4['folders'] && sgnl_mf_folder_of( $mf['Training-2'] ) === $by['Training (2)']['id'], 'Abgleich: neuer FileBird-Ordner und verschobene Datei übernommen' );
+t_eq( get_term( $by['Training (2)']['id'], SGNL_MF_TAX )->name, 'Training (2)', 'Abgleich: Name wieder wie in FileBird' );
+
+// Zustand für die Browser-Tests
+$ziel = sgnl_mf_create( 'E2E Ziel' );
+sgnl_mf_assign( array( $mf['Logo'] ), 0 );
+file_put_contents( __DIR__ . '/ci/mf.json', wp_json_encode( array( 'training' => $by['Training']['id'], 'ziel' => $ziel, 'masters' => $by['Training (2)']['id'] ) ) );
+
+/* =========================================================================
  * Theme
  * ====================================================================== */
 t_section( 'Theme' );

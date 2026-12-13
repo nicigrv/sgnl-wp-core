@@ -1,0 +1,319 @@
+/* SG Neptun – Mediathek-Ordner */
+
+/* Mediathek: Ordnerbaum links neben dem Inhalt */
+.sgnl-mf-layout {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+}
+.sgnl-mf-layout > .wrap {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.sgnl-mf-side {
+	flex: 0 0 260px;
+	box-sizing: border-box;
+	position: sticky;
+	top: 42px;
+	margin-top: 10px;
+	max-height: calc(100vh - 62px);
+	overflow: auto;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+@media (max-width: 782px) {
+	.sgnl-mf-layout { display: block; }
+	.sgnl-mf-side { position: static; max-height: 45vh; margin: 10px 10px 0 0; }
+}
+
+/* Baum */
+.sgnl-mf {
+	box-sizing: border-box;
+	padding: 10px 8px;
+	font-size: 13px;
+	color: #1d2327;
+}
+.sgnl-mf__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 0 4px 8px;
+}
+.sgnl-mf__title {
+	font-size: 14px;
+	font-weight: 600;
+}
+.sgnl-mf__new.button {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+.sgnl-mf__new .dashicons {
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
+}
+.sgnl-mf__search {
+	width: 100%;
+	margin: 0 0 8px !important;
+}
+.sgnl-mf__list,
+.sgnl-mf__sub {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.sgnl-mf__list li {
+	margin: 0;
+}
+.sgnl-mf__fixed {
+	margin-bottom: 6px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid #f0f0f1;
+}
+.sgnl-mf__row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 24px;
+	padding: 4px 4px 4px calc(2px + var(--d, 0) * 16px);
+	border-radius: 4px;
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.sgnl-mf__row:hover {
+	background: #f6f7f7;
+}
+.sgnl-mf__row:focus {
+	outline: none;
+}
+.sgnl-mf__row:focus-visible {
+	outline: 2px solid #1F44B8;
+	outline-offset: -2px;
+}
+.sgnl-mf__row.is-active {
+	background: #e8edfa;
+	color: #1F44B8;
+	font-weight: 600;
+}
+.sgnl-mf__toggle {
+	flex: 0 0 18px;
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #787c82;
+	cursor: pointer;
+}
+.sgnl-mf__toggle .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+	transition: transform .15s;
+}
+.sgnl-mf__item.is-open > .sgnl-mf__row .sgnl-mf__toggle .dashicons {
+	transform: rotate(90deg);
+}
+.sgnl-mf__item:not(.is-open) > .sgnl-mf__sub {
+	display: none;
+}
+.sgnl-mf__icon {
+	flex: 0 0 18px;
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+	color: #c79b16;
+}
+.sgnl-mf__fixed .sgnl-mf__icon,
+.sgnl-mf__row.is-active .sgnl-mf__icon {
+	color: #1F44B8;
+}
+.sgnl-mf__name {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sgnl-mf__count {
+	flex: 0 0 auto;
+	padding: 0 2px;
+	color: #787c82;
+	font-size: 12px;
+	font-weight: 400;
+}
+.sgnl-mf__more {
+	flex: 0 0 24px;
+	width: 24px;
+	height: 22px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 3px;
+	background: none;
+	color: #50575e;
+	cursor: pointer;
+	opacity: 0;
+}
+.sgnl-mf__row:hover .sgnl-mf__more,
+.sgnl-mf__row:focus-within .sgnl-mf__more,
+.sgnl-mf__row.is-active .sgnl-mf__more {
+	opacity: 1;
+}
+.sgnl-mf__more:hover {
+	background: #dcdcde;
+}
+@media (hover: none) {
+	.sgnl-mf__more { opacity: 1; }
+}
+.sgnl-mf__input {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 24px !important;
+	padding: 0 6px !important;
+	line-height: 1.6 !important;
+	font-weight: 400;
+}
+.sgnl-mf__empty {
+	padding: 6px 8px;
+	color: #787c82;
+	font-style: italic;
+}
+
+/* Drag & Drop */
+.sgnl-mf__row.is-drop {
+	background: #1F44B8;
+	color: #fff;
+}
+.sgnl-mf__row.is-drop .sgnl-mf__icon,
+.sgnl-mf__row.is-drop .sgnl-mf__count,
+.sgnl-mf__row.is-drop .sgnl-mf__toggle {
+	color: #fff;
+}
+.sgnl-mf__row.is-drop-before::before,
+.sgnl-mf__row.is-drop-after::after {
+	content: "";
+	position: absolute;
+	left: calc(2px + var(--d, 0) * 16px);
+	right: 4px;
+	height: 2px;
+	border-radius: 2px;
+	background: #1F44B8;
+	pointer-events: none;
+}
+.sgnl-mf__row.is-drop-before::before { top: -1px; }
+.sgnl-mf__row.is-drop-after::after { bottom: -1px; }
+.sgnl-mf-dragging .sgnl-mf__row {
+	transition: background-color .1s;
+}
+.sgnl-mf-ghost {
+	position: fixed;
+	top: -200px;
+	left: -200px;
+	z-index: -1;
+	padding: 4px 12px;
+	border-radius: 12px;
+	background: #1F44B8;
+	color: #fff;
+	font: 600 12px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	white-space: nowrap;
+}
+
+/* Menü */
+.sgnl-mf-menu {
+	position: fixed;
+	z-index: 170000;
+	min-width: 200px;
+	margin: 0;
+	padding: 4px 0;
+	list-style: none;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
+}
+.sgnl-mf-menu li {
+	margin: 0;
+}
+.sgnl-mf-menu button {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 6px 12px;
+	border: 0;
+	background: none;
+	color: #1d2327;
+	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
+}
+.sgnl-mf-menu button:hover,
+.sgnl-mf-menu button:focus {
+	background: #f0f0f1;
+	outline: none;
+}
+.sgnl-mf-menu button.is-danger {
+	color: #b32d2e;
+}
+.sgnl-mf-menu .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+}
+
+/* Hinweis */
+.sgnl-mf-toast {
+	position: fixed;
+	left: 50%;
+	bottom: 24px;
+	z-index: 170001;
+	padding: 8px 16px;
+	border-radius: 4px;
+	background: #1d2327;
+	color: #fff;
+	font-size: 13px;
+	opacity: 0;
+	transform: translateX(-50%);
+	transition: opacity .2s;
+	pointer-events: none;
+}
+.sgnl-mf-toast.is-on {
+	opacity: 1;
+}
+
+/* Medienauswahl (Modal): Baum links auf breiten Fenstern, sonst Auswahlfeld */
+.sgnl-mf--modal {
+	display: none;
+}
+@media (min-width: 1100px) {
+	.attachments-browser.sgnl-mf-has-tree > .sgnl-mf--modal {
+		display: block;
+		position: absolute;
+		top: 0;
+		left: 0;
+		bottom: 0;
+		z-index: 2;
+		width: 230px;
+		overflow: auto;
+		background: #fff;
+		border-right: 1px solid #dcdcde;
+	}
+	.attachments-browser.sgnl-mf-has-tree .media-toolbar,
+	.attachments-browser.sgnl-mf-has-tree:not(.has-load-more) .attachments,
+	.attachments-browser.sgnl-mf-has-tree.has-load-more .attachments-wrapper,
+	.attachments-browser.sgnl-mf-has-tree .uploader-inline {
+		left: 231px;
+	}
+	.attachments-browser.sgnl-mf-has-tree .sgnl-mf-filter {
+		display: none !important;
+	}
+}

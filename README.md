@@ -9,11 +9,14 @@ Vereinsfunktionen für [sgnl.de](https://sgnl.de), gehört zum Theme
 - **Kontaktdaten ändern**: Formular für Mitglieder (Block „Kontaktdaten ändern“, `[sgnl_kontaktdaten]`),
   Meldungen unter Dashboard → Datenänderungen mit PDF und Mail an die Mitgliederverwaltung
   (Anschrift, Telefon, E-Mail – Bankverbindung nur per E-Mail)
+- **Mediathek-Ordner** (ersetzt FileBird): Ordnerbaum links in Medien → Mediathek (Raster und Liste)
+  und in der Medienauswahl im Editor, Dateien und Ordner per Drag & Drop verschieben, Uploads landen im
+  gewählten Ordner, Feld „Ordner“ in den Datei-Details. Bestehende FileBird-Ordner werden automatisch übernommen.
 - **Weiterleitungen** (Werkzeuge → Weiterleitungen)
 - Block **„Eingebettete Seite (iFrame)“**
 - Kommentare überall aus
 - **Umstellung** von TablePress, Modula, Team Members, SiteOrigin, Popup Maker, Advanced iFrame,
-  Mesmerize Companion (Werkzeuge → SG Neptun Umstellung), siehe [ANLEITUNG.md](ANLEITUNG.md)
+  Mesmerize Companion, FileBird (Werkzeuge → SG Neptun Umstellung), siehe [ANLEITUNG.md](ANLEITUNG.md)
 
 ## Updates auf der Website
 Das Plugin fragt das neueste [Release](../../releases) ab. Neue Versionen erscheinen unter

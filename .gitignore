@@ -6,3 +6,4 @@ tests/ci/editor-ids.txt
 tests/ci/redirect.txt
 tests/ci/test.pdf
 tests/ci/kontaktdaten.pdf
+tests/ci/mf.json

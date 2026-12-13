@@ -309,6 +309,77 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       (await page.locator('text=Das Formular steht auf der Seite').count()) ? ok('Datenänderungen → Einstellungen: Seite gefunden') : fail('Einstellungen: Seite nicht gefunden');
       await page.screenshot({ path: path.join(SHOTS, 'admin-datenaenderungen-einstellungen.png'), fullPage: true });
     }
+    // Mediathek-Ordner (Raster, Drag & Drop, Menü, Medienauswahl, Liste)
+    {
+      const mf = JSON.parse(fs.readFileSync(path.join(CI, 'mf.json'), 'utf8'));
+      const jsErr = [];
+      const onErr = e => jsErr.push(e.message);
+      page.on('pageerror', onErr);
+      await page.goto(`${BASE}/wp-admin/upload.php?mode=grid`, { waitUntil: 'networkidle' });
+      await page.evaluate(() => { localStorage.removeItem('sgnlMF.grid'); localStorage.removeItem('sgnlMF.modal'); });
+      await page.goto(`${BASE}/wp-admin/upload.php?mode=grid`, { waitUntil: 'networkidle' });
+      const side = page.locator('.sgnl-mf-side');
+      const row = id => side.locator(`.sgnl-mf__row[data-folder="${id}"]`);
+      const names = (sel) => page.$$eval(sel + ' li.attachment', li => li.map(x => x.getAttribute('aria-label')).sort().join(','));
+      const waitNames = (sel, want) => page.waitForFunction(([s, w]) => [...document.querySelectorAll(s + ' li.attachment')].map(x => x.getAttribute('aria-label')).sort().join(',') === w, [sel, want], { timeout: 15000 }).then(() => true).catch(() => false);
+      const grid = '.attachments-browser .attachments';
+      (await side.isVisible()) && (await side.locator('.sgnl-mf__row', { hasText: 'Verwaist' }).count()) === 1
+        ? ok('Mediathek: Ordnerbaum links mit den übernommenen FileBird-Ordnern') : fail('Mediathek: Ordnerbaum fehlt');
+      await row(mf.training).click();
+      (await waitNames(grid, 'Training-1')) ? ok('Mediathek: Ordner anklicken zeigt seine Dateien') : fail('Mediathek: Ordner Training zeigt ' + await names(grid));
+      await page.screenshot({ path: path.join(SHOTS, 'admin-mediathek-ordner.png'), fullPage: false });
+      await row('none').click();
+      const logo = page.locator('.attachments-browser li.attachment[aria-label="Logo"]');
+      (await logo.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) ? ok('Mediathek: „Ohne Ordner“ zeigt Dateien ohne Ordner') : fail('Mediathek: Logo fehlt in „Ohne Ordner“');
+      await logo.dragTo(row(mf.ziel));
+      (await logo.waitFor({ state: 'detached', timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Drag & Drop: Datei verschwindet aus „Ohne Ordner“') : fail('Drag & Drop: Datei ist noch da');
+      const cnt = ((await row(mf.ziel).locator('.sgnl-mf__count').textContent()) || '').trim();
+      cnt === '1' ? ok('Drag & Drop: Zielordner zählt 1 Datei') : fail('Drag & Drop: Zielordner zählt ' + cnt);
+      await page.screenshot({ path: path.join(SHOTS, 'admin-mediathek-verschoben.png'), fullPage: false });
+      await row(mf.ziel).click();
+      (await waitNames(grid, 'Logo')) ? ok('Drag & Drop: Datei liegt im Zielordner') : fail('Zielordner zeigt ' + await names(grid));
+      // Neuer Ordner
+      await side.locator('.sgnl-mf__new').click();
+      await side.locator('.sgnl-mf__input').fill('Neu aus Test');
+      await side.locator('.sgnl-mf__input').press('Enter');
+      const neu = side.locator('.sgnl-mf__row', { hasText: 'Neu aus Test' });
+      (await neu.waitFor({ timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Ordner anlegen') : fail('Ordner anlegen');
+      // Ordner per Drag & Drop in „Training“
+      await neu.dragTo(row(mf.training));
+      const nested = side.locator(`.sgnl-mf__item[data-id="${mf.training}"] .sgnl-mf__sub .sgnl-mf__row`, { hasText: 'Neu aus Test' });
+      (await nested.waitFor({ timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Ordner per Drag & Drop in einen anderen Ordner verschoben') : fail('Ordner nicht verschoben');
+      // Umbenennen und Löschen über „…“
+      await nested.hover();
+      await nested.locator('.sgnl-mf__more').click();
+      await page.click('.sgnl-mf-menu button[data-op="rename"]');
+      await side.locator('.sgnl-mf__input').fill('Umbenannt');
+      await side.locator('.sgnl-mf__input').press('Enter');
+      const ren = side.locator('.sgnl-mf__row', { hasText: 'Umbenannt' });
+      (await ren.waitFor({ timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Ordner umbenennen') : fail('Ordner umbenennen');
+      page.once('dialog', d => d.accept());
+      await ren.hover();
+      await ren.locator('.sgnl-mf__more').click();
+      await page.click('.sgnl-mf-menu button[data-op="delete"]');
+      (await ren.waitFor({ state: 'detached', timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Ordner löschen') : fail('Ordner löschen');
+      // Medienauswahl (wie im Editor)
+      await page.evaluate(() => { window.__mf = wp.media({ title: 'Test', multiple: true }); window.__mf.open(); });
+      const modal = page.locator('.media-modal .sgnl-mf--modal');
+      (await modal.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) ? ok('Medienauswahl: Ordnerbaum links') : fail('Medienauswahl: kein Ordnerbaum');
+      await modal.locator(`.sgnl-mf__row[data-folder="${mf.masters}"]`).click();
+      (await waitNames('.media-modal .attachments', 'Training-2')) ? ok('Medienauswahl: Ordner filtert die Dateien') : fail('Medienauswahl zeigt ' + await names('.media-modal .attachments'));
+      await page.screenshot({ path: path.join(SHOTS, 'admin-medienauswahl-ordner.png'), fullPage: false });
+      await page.evaluate(() => window.__mf.close());
+      // Listenansicht
+      await page.goto(`${BASE}/wp-admin/upload.php?mode=list&sgnl_ordner=${mf.ziel}`, { waitUntil: 'networkidle' });
+      const lrows = await page.$$eval('#the-list tr', r => r.length);
+      const act = ((await page.textContent('.sgnl-mf-side .sgnl-mf__row.is-active .sgnl-mf__name')) || '').trim();
+      lrows === 1 && act === 'E2E Ziel' ? ok('Listenansicht: nach Ordner gefiltert, Ordner markiert') : fail(`Listenansicht: ${lrows} Zeilen, markiert „${act}“`);
+      await page.screenshot({ path: path.join(SHOTS, 'admin-mediathek-liste.png'), fullPage: false });
+      await page.locator('#the-list tr').first().dragTo(page.locator('.sgnl-mf-side .sgnl-mf__row[data-folder="none"]'));
+      (await page.locator('#the-list tr').first().waitFor({ state: 'detached', timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Listenansicht: Drag & Drop auf „Ohne Ordner“') : fail('Listenansicht: Drag & Drop');
+      page.off('pageerror', onErr);
+      jsErr.length ? fail('Mediathek: JS-Fehler: ' + jsErr.join(' | ')) : ok('Mediathek: keine JS-Fehler');
+    }
     // Termin-Formular
     await page.goto(`${BASE}/wp-admin/post-new.php?post_type=sgnl_event`, { waitUntil: 'networkidle' });
     (await page.isVisible('#sgnl-ev-start')) ? ok('Termin-Formular öffnet') : fail('Termin-Formular fehlt');

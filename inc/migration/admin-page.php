@@ -129,6 +129,12 @@ function sgnl_migration_page() {
 			SGNL_DB_Import::undo();
 			$messages[] = array( 'success', __( 'Datenbank-Einrichtung rückgängig gemacht.', 'sgnl-core' ) );
 		}
+		if ( 'mf_import' === $action && function_exists( 'sgnl_mf_import_filebird' ) ) {
+			$r = sgnl_mf_import_filebird( sgnl_mf_filebird_active() );
+			$messages[] = $r
+				? array( 'success', sprintf( __( 'Mediathek-Ordner: %1$d neue Ordner, %2$d Zuordnungen aus FileBird übernommen.', 'sgnl-core' ), $r['folders'], $r['files'] ) )
+				: array( 'error', __( 'Keine FileBird-Daten gefunden.', 'sgnl-core' ) );
+		}
 		if ( 'cleanup' === $action ) {
 			if ( empty( $_POST['sgnl_cleanup_ok'] ) ) {
 				$messages[] = array( 'error', __( 'Bitte bestätige das Aufräumen.', 'sgnl-core' ) );
@@ -263,6 +269,11 @@ function sgnl_migration_page() {
 		<?php sgnl_events_import_card(); ?>
 		<?php sgnl_gallery_setup_card(); ?>
 		<?php sgnl_db_import_card(); ?>
+		<?php
+		if ( function_exists( 'sgnl_mf_migration_card' ) ) {
+			sgnl_mf_migration_card();
+		}
+		?>
 
 		<div class="card">
 			<h2><span class="step">7</span><?php esc_html_e( 'Aufräumen (optional)', 'sgnl-core' ); ?></h2>
