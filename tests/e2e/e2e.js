@@ -384,7 +384,10 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       await modal.locator(`.sgnl-mf__row[data-folder="${mf.masters}"]`).click();
       (await waitNames('.media-modal .attachments', 'Training-2')) ? ok('Medienauswahl: Ordner filtert die Dateien') : fail('Medienauswahl zeigt ' + await names('.media-modal .attachments'));
       await page.screenshot({ path: path.join(SHOTS, 'admin-medienauswahl-ordner.png'), fullPage: false });
-      await page.evaluate(() => window.__mf.close());
+      const urlVorher = page.url();
+      await page.evaluate(() => window.__mf.close()).catch(e => console.log('  (Medienauswahl schließen: ' + e.message + ')'));
+      await page.waitForTimeout(1500);
+      if (page.url() !== urlVorher) console.log('  (Adresse nach dem Schließen: ' + urlVorher + ' → ' + page.url() + ')');
       // Listenansicht
       await page.goto(`${BASE}/wp-admin/upload.php?mode=list&sgnl_ordner=${mf.ziel}`, { waitUntil: 'networkidle' });
       const lrows = await page.$$eval('#the-list tr', r => r.length);

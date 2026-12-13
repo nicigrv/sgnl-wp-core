@@ -641,7 +641,7 @@
 			// Auswahlfeld (schmale Fenster) + Ordnerbaum links (breite Fenster)
 			if (b.toolbar) {
 				var filter = new FolderFilter({ controller: b.controller, model: props, priority: -73 });
-				b.toolbar.set('sgnlOrdnerLabel', new wp.media.view.Label({ value: T.filterLabel, attributes: { 'for': filter.el.id }, priority: -74 }).render());
+				b.toolbar.set('sgnlOrdnerLabel', new wp.media.view.Label({ value: T.filterLabel, className: 'media-view-label sgnl-mf-filter-label', attributes: { 'for': filter.el.id }, priority: -74 }).render());
 				b.toolbar.set('sgnlOrdner', filter.render());
 			}
 			var ctx = {

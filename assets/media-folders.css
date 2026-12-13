@@ -152,6 +152,8 @@
 }
 .sgnl-mf__more {
 	flex: 0 0 24px;
+	display: inline-grid;
+	place-items: center;
 	width: 24px;
 	height: 22px;
 	margin: 0;
@@ -167,6 +169,14 @@
 .sgnl-mf__row:focus-within .sgnl-mf__more,
 .sgnl-mf__row.is-active .sgnl-mf__more {
 	opacity: 1;
+}
+.sgnl-mf__more .dashicons {
+	display: block;
+	width: 20px;
+	height: 20px;
+	margin: 0 auto;
+	font-size: 20px;
+	line-height: 1;
 }
 .sgnl-mf__more:hover {
 	background: #dcdcde;
@@ -313,7 +323,8 @@
 	.attachments-browser.sgnl-mf-has-tree .uploader-inline {
 		left: 231px;
 	}
-	.attachments-browser.sgnl-mf-has-tree .sgnl-mf-filter {
+	.attachments-browser.sgnl-mf-has-tree .sgnl-mf-filter,
+	.attachments-browser.sgnl-mf-has-tree .sgnl-mf-filter-label {
 		display: none !important;
 	}
 }
