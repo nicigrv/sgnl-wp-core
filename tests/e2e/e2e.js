@@ -396,6 +396,21 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       await page.screenshot({ path: path.join(SHOTS, 'admin-mediathek-liste.png'), fullPage: false });
       await page.locator('#the-list tr').first().dragTo(page.locator('.sgnl-mf-side .sgnl-mf__row[data-folder="none"]'));
       (await page.locator('#the-list tr').first().waitFor({ state: 'detached', timeout: 10000 }).then(() => true).catch(() => false)) ? ok('Listenansicht: Drag & Drop auf „Ohne Ordner“') : fail('Listenansicht: Drag & Drop');
+      // Medienauswahl im Block-Editor: Ordner wählen und schließen – der Editor darf dabei nicht neu laden
+      await page.goto(`${BASE}/wp-admin/post.php?post=${ids[0]}&action=edit`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.wp && wp.media && wp.data && wp.data.select('core/editor') && wp.data.select('core/editor').getCurrentPostId(), null, { timeout: 60000 });
+      await page.evaluate(() => { try { wp.data.dispatch('core/preferences').set('core/edit-post', 'welcomeGuide', false); } catch (e) {} window.__sgnlBleibt = 1; window.__mf = wp.media({ title: 'Test', multiple: true }); window.__mf.open(); });
+      const tab2 = page.locator('.media-modal .media-router .media-menu-item', { hasText: 'Mediathek' });
+      if (await tab2.count()) { await tab2.first().click(); }
+      const modal2 = page.locator('.media-modal .sgnl-mf--modal');
+      (await modal2.waitFor({ timeout: 15000 }).then(() => true).catch(() => false)) ? ok('Editor: Medienauswahl mit Ordnerbaum') : fail('Editor: kein Ordnerbaum in der Medienauswahl');
+      await modal2.locator(`.sgnl-mf__row[data-folder="${mf.training}"]`).click();
+      (await waitNames('.media-modal .attachments', 'Training-1')) ? ok('Editor: Ordner filtert') : fail('Editor: Medienauswahl zeigt ' + await names('.media-modal .attachments'));
+      await page.screenshot({ path: path.join(SHOTS, 'editor-medienauswahl-ordner.png'), fullPage: false });
+      const zu = await page.evaluate(() => { window.__mf.close(); return true; }).catch(e => 'Fehler: ' + e.message);
+      await page.waitForTimeout(2000);
+      const bleibt = await page.evaluate(() => window.__sgnlBleibt === 1).catch(() => false);
+      zu === true && bleibt ? ok('Editor: Schließen der Medienauswahl lädt den Editor nicht neu') : fail('Editor: Schließen der Medienauswahl lädt neu (' + zu + ')');
       page.off('pageerror', onErr);
       page.off('console', onCon);
       jsErr.length ? fail('Mediathek: JS-Fehler: ' + jsErr.join(' | ')) : ok('Mediathek: keine JS-Fehler');
