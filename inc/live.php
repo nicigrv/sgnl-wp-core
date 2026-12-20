@@ -235,3 +235,72 @@ add_action( 'init', function () {
 		},
 	) );
 } );
+
+/* =========================================================================
+ * Startseite: Karte „Meldeergebnisse“ mit direkten Links
+ *
+ * Steht auf einer Seite ein Knopf, der zu /datenbank/#live führt (Karte
+ * „Meldeergebnisse“ auf der Startseite), erscheinen darüber automatisch die
+ * direkten Links zu Meldeergebnis und Live-Timing aller anstehenden bzw.
+ * laufenden Wettkämpfe, sobald sie beim Termin eingetragen sind.
+ * Der Knopf zur Übersicht bleibt darunter stehen.
+ * ====================================================================== */
+
+/**
+ * Anstehende/laufende Termine mit Meldeergebnis oder Live-Timing.
+ *
+ * @return array[]
+ */
+function sgnl_live_home_events() {
+	$now = time();
+	return array_values( array_filter( sgnl_live_events(), function ( $e ) use ( $now ) {
+		return ( $e['meldeergebnis'] || $e['livetiming'] ) && $e['ts_end'] >= $now;
+	} ) );
+}
+
+/**
+ * Direkte Links für die Karte.
+ *
+ * @return string HTML (leer, wenn nichts eingetragen ist).
+ */
+function sgnl_live_home_links() {
+	$events = sgnl_live_home_events();
+	if ( ! $events ) {
+		return '';
+	}
+	wp_enqueue_style( 'sgnl-live' );
+	$h = '<ul class="sgnl-home-live" aria-label="' . esc_attr__( 'Aktuelle Meldeergebnisse', 'sgnl-core' ) . '">';
+	foreach ( $events as $e ) {
+		$j     = sgnl_live_json( $e );
+		$live  = time() >= $j['start'];
+		$h    .= '<li class="sgnl-home-live__item">'
+			. '<span class="sgnl-home-live__name">' . ( $live ? '<span class="sgnl-home-live__dot" aria-hidden="true"></span>' : '' ) . esc_html( $j['name'] ) . '</span>'
+			. '<span class="sgnl-home-live__when">' . esc_html( sgnl_live_when( $j ) ) . '</span>'
+			. '<span class="sgnl-home-live__links">';
+		if ( $e['meldeergebnis'] ) {
+			$h .= '<a class="sgnl-home-live__link is-primary" href="' . esc_url( $e['meldeergebnis'] ) . '" target="_blank" rel="noopener">' . sgnl_events_icon( 'team' ) . esc_html__( 'Meldeergebnis', 'sgnl-core' ) . '</a>';
+		}
+		if ( $e['livetiming'] ) {
+			$h .= '<a class="sgnl-home-live__link" href="' . esc_url( $e['livetiming'] ) . '" target="_blank" rel="noopener">' . sgnl_events_icon( 'live' ) . esc_html__( 'Live-Timing', 'sgnl-core' ) . '</a>';
+		}
+		$h .= '</span></li>';
+	}
+	return $h . '</ul>';
+}
+
+add_filter( 'render_block', function ( $html, $block ) {
+	if ( is_admin() || 'core/buttons' !== ( $block['blockName'] ?? '' ) || ! preg_match( '~href="[^"]*/datenbank/?#live"~i', (string) $html ) ) {
+		return $html;
+	}
+	return sgnl_live_home_links() . $html;
+}, 10, 2 );
+
+// Seiten-Cache leeren, sobald Meldeergebnis, Live-Timing oder Termin-Daten sich ändern
+foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $sgnl_hook ) {
+	add_action( $sgnl_hook, function ( $mid, $post_id, $key ) {
+		if ( in_array( $key, array( '_sgnl_meldeergebnis', '_sgnl_livetiming', '_sgnl_start', '_sgnl_end', '_sgnl_start_time', '_sgnl_end_time' ), true ) && 'publish' === get_post_status( $post_id ) && function_exists( 'sgnl_cache_purge_later' ) ) {
+			sgnl_cache_purge_later();
+		}
+	}, 10, 3 );
+}
+unset( $sgnl_hook );

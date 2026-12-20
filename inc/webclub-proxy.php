@@ -88,6 +88,10 @@ function sgnl_wc_rewrite( $body, $type ) {
 			. 'h1{font-size:1.5rem!important;margin-top:.2rem!important;color:#0B2A5B}h2{font-size:1.15rem!important;color:#0B2A5B}'
 			. '</style>';
 		$body = preg_replace( '#</head>#i', $css . '</head>', $body, 1 );
+		// Dokumente aus der Vereinsdatenbank ebenfalls in einem neuen Tab öffnen
+		if ( function_exists( 'sgnl_doc_links_script' ) ) {
+			$body = false !== stripos( $body, '</body>' ) ? preg_replace( '#</body>#i', sgnl_doc_links_script() . '</body>', $body, 1 ) : $body . sgnl_doc_links_script();
+		}
 	}
 	return $body;
 }

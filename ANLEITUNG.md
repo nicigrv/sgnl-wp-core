@@ -249,3 +249,25 @@ die Dateien hochladen dürfen.
    „SG Neptun Seiten-Cache“. Angemeldet merkst du vom Cache nichts – du siehst immer den aktuellen Stand.
    Nach Änderungen leert sich der Cache von selbst; falls nötig oben in der Werkzeugleiste „Cache leeren“.
 
+
+## Meldeergebnisse auf der Startseite (ab Version 1.17.0)
+Die Karte „Meldeergebnisse“ auf der Startseite (Knopf zu `/datenbank/#live`) zeigt automatisch für jeden
+anstehenden oder laufenden Wettkampf direkte Links zu **Meldeergebnis** und **Live-Timing**, sobald sie beim
+Termin eingetragen sind (Dashboard → Termine → „Meldungen & Live-Timing“). Der Knopf zur Übersicht bleibt
+darunter stehen. Nach dem Wettkampf verschwinden die Links von selbst.
+
+## Dokumente immer in neuem Tab (ab Version 1.17.0)
+Jeder Link auf ein Dokument (PDF, Word, Excel, PowerPoint, OpenDocument, ZIP …) und auf Dateien aus der
+Mediathek (außer Bildern/Videos) öffnet auf der ganzen Website in einem neuen Tab – egal, wo der Link steht
+(Beiträge, Seiten, Termine, Live-Bereich, Vereinsdatenbank). Dafür muss nichts eingestellt werden.
+
+## Weihnachten & Silvester (ab Version 1.17.0)
+Design → **Weihnachten & Silvester**. Standard ist „Automatisch“:
+- 1.–30. Dezember: Schneefall und Schneedecke auf der Kopfzeile; auf der Startseite fliegt alle 40 Sekunden der
+  Weihnachtsmann mit Rentieren und Banner „Frohe Weihnachten!“ vorbei.
+- 31. Dezember: Leiste „Guten Rutsch! Noch hh:mm:ss bis …“; die letzten 10 Sekunden groß, um Mitternacht Feuerwerk
+  mit „Happy New Year“.
+- 1.–6. Januar: Leiste „Happy New Year …!“ (anklicken = Feuerwerk); auf der Startseite einmal pro Besuch Feuerwerk.
+Besucher können die Effekte unten rechts ausschalten. Bei „Bewegung reduzieren“ im Betriebssystem gibt es keine
+Animationen. Zum Ausprobieren gibt es „Immer Weihnachten“ bzw. „Immer Happy New Year“ – danach zurück auf
+„Automatisch“ stellen.

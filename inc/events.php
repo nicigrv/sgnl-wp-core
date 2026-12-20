@@ -515,7 +515,8 @@ function sgnl_events_doc_link( $url, $label, $icon = 'doc', $class = '' ) {
 	if ( ! $url ) {
 		return '';
 	}
-	$ext = sgnl_is_own_host( $url ) ? '' : ' target="_blank" rel="noopener"';
+	// Unterlagen (auch eigene PDFs) immer in einem neuen Tab öffnen
+	$ext = ' target="_blank" rel="noopener"';
 	return '<a class="sgnl-doc' . ( $class ? ' ' . esc_attr( $class ) : '' ) . '" href="' . esc_url( $url ) . '"' . $ext . '>' . sgnl_events_icon( $icon ) . '<span>' . esc_html( $label ) . '</span></a>';
 }
 

@@ -625,6 +625,48 @@ $lr = sgnl_live_render();
 t_has( $lr, 'live-card--now', 'Laufender Wettkampf ist als „Live jetzt“ markiert' );
 t_has( $lr, 'Wichtige Info', 'Nachricht wird angezeigt' );
 
+// Startseite: Karte „Meldeergebnisse“ bekommt direkte Links
+$home_btn = "<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button -->\n<div class=\"wp-block-button\"><a class=\"wp-block-button__link wp-element-button\" href=\"https://sgnl.de/datenbank/#live\">Meldeergebnisse</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons -->";
+$home_out = do_blocks( $home_btn );
+t_has( $home_out, 'sgnl-home-live', 'Startseite: Karte „Meldeergebnisse“ zeigt anstehende Wettkämpfe' );
+t_has( $home_out, 'href="https://example.org/meldeergebnis-1.pdf" target="_blank"', 'Startseite: direkter Link zum Meldeergebnis (neuer Tab)' );
+t_has( $home_out, 'datenbank/#live', 'Startseite: Knopf zur Übersicht bleibt stehen' );
+t_not( $home_out, 'Vor drei Tagen mit Link', 'Startseite: vergangene Wettkämpfe erscheinen nicht in der Karte' );
+t_not( do_blocks( str_replace( '/datenbank/#live', '/terminplan/', $home_btn ) ), 'sgnl-home-live', 'Startseite: andere Knöpfe bekommen keine Links' );
+
+/* =========================================================================
+ * Dokumente in neuem Tab
+ * ====================================================================== */
+t_section( 'Dokumente in neuem Tab' );
+t_ok( sgnl_is_doc_url( 'https://sgnl.de/wp-content/uploads/2026/12/Ausschreibung.pdf' ), 'PDF aus der Mediathek ist ein Dokument' );
+t_ok( sgnl_is_doc_url( 'https://example.org/meldeergebnis.PDF?x=1' ), 'Externes PDF (mit Parameter, Großbuchstaben) ist ein Dokument' );
+t_ok( sgnl_is_doc_url( '/wp-content/uploads/plan.docx' ), 'Word-Datei ist ein Dokument' );
+t_ok( sgnl_is_doc_url( home_url( '/?sgnl-terminplan=pdf' ) ), 'Terminplan-PDF ist ein Dokument' );
+t_ok( ! sgnl_is_doc_url( home_url( '/wp-content/uploads/2026/12/bild.jpg' ) ), 'Bilder sind kein Dokument' );
+t_ok( ! sgnl_is_doc_url( home_url( '/terminplan/' ) ), 'Normale Seiten sind kein Dokument' );
+t_ok( ! sgnl_is_doc_url( 'mailto:info@sgnl.de' ), 'E-Mail-Links sind kein Dokument' );
+$dl = sgnl_doc_links_filter( '<p><a href="/wp-content/uploads/a.pdf">A</a> <a href="/x.pdf" target="_self" rel="nofollow">B</a> <a href="/seite/">C</a> <a href="/b.pdf" download>D</a></p>' );
+t_has( $dl, '<a href="/wp-content/uploads/a.pdf" target="_blank" rel="noopener">', 'PDF-Link bekommt target="_blank"' );
+t_has( $dl, 'target="_blank" rel="nofollow noopener"', 'Vorhandenes target="_self" wird ersetzt, rel bleibt erhalten' );
+t_has( $dl, '<a href="/seite/">C</a>', 'Normale Links bleiben unverändert' );
+t_has( $dl, '<a href="/b.pdf" download>', 'Download-Links bleiben unverändert' );
+t_has( sgnl_events_doc_link( home_url( '/wp-content/uploads/m.pdf' ), 'Meldeergebnis' ), 'target="_blank"', 'Unterlagen eines Termins (eigene PDFs) öffnen in neuem Tab' );
+t_has( sgnl_wc_rewrite( '<html><head></head><body><a href="x.pdf">P</a></body></html>', 'text/html' ), 'id="sgnl-doc-links"', 'Vereinsdatenbank im Rahmen: Dokumente öffnen ebenfalls in neuem Tab' );
+
+/* =========================================================================
+ * Weihnachten & Silvester
+ * ====================================================================== */
+t_section( 'Weihnachten & Silvester' );
+update_option( 'sgnl_season_mode', 'auto' );
+t_ok( sgnl_season_active( strtotime( '2026-12-20 12:00:00' ) ), 'Automatisch: im Dezember aktiv' );
+t_ok( sgnl_season_active( strtotime( '2027-01-03 12:00:00' ) ), 'Automatisch: Anfang Januar aktiv' );
+t_ok( ! sgnl_season_active( strtotime( '2027-03-10 12:00:00' ) ), 'Automatisch: im März aus' );
+update_option( 'sgnl_season_mode', 'off' );
+t_ok( ! sgnl_season_active( strtotime( '2026-12-20 12:00:00' ) ), 'Ausgeschaltet: auch im Dezember aus' );
+update_option( 'sgnl_season_mode', 'xmas' );
+t_ok( sgnl_season_active( strtotime( '2027-06-10 12:00:00' ) ), 'Vorschau Weihnachten: immer aktiv' );
+update_option( 'sgnl_season_mode', 'auto' );
+
 /* =========================================================================
  * PDF
  * ====================================================================== */

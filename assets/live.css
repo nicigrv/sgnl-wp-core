@@ -71,3 +71,17 @@
 .live-note + .live-note .live-note__text { font-size: .97rem; }
 
 @media (prefers-reduced-motion: reduce) { .live-badge--now::before { animation: none; } }
+
+/* Startseite: Karte „Meldeergebnisse“ mit direkten Links */
+.sgnl-home-live { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .6rem; text-align: left; }
+.sgnl-home-live__item { display: grid; gap: .15rem; padding: .7rem .85rem; border-radius: 12px; background: var(--water, #EEF5FA); border: 1px solid var(--line, #DCE6F0); }
+.sgnl-home-live__name { display: flex; align-items: center; gap: .45rem; font-weight: 700; color: var(--navy, #0B2A5B); line-height: 1.3; }
+.sgnl-home-live__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lane-red, #D7263D); flex: none; box-shadow: 0 0 0 0 rgba(215, 38, 61, .5); animation: sgnl-home-pulse 1.8s infinite; }
+.sgnl-home-live__when { font-size: .84rem; color: var(--muted, #5B6B83); }
+.sgnl-home-live__links { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+.sgnl-home-live__link { display: inline-flex; align-items: center; gap: .35rem; padding: .38em .85em; border-radius: 999px; font-size: .86rem; font-weight: 600; line-height: 1.2; text-decoration: none !important; background: #fff; color: var(--primary, #1F44B8); border: 1.5px solid currentColor; }
+.sgnl-home-live__link.is-primary { background: var(--primary, #1F44B8); border-color: var(--primary, #1F44B8); color: #fff; }
+.sgnl-home-live__link:hover { filter: brightness(.95); }
+.sgnl-home-live__link .sgnl-ico { width: 15px; height: 15px; flex: none; }
+@keyframes sgnl-home-pulse { 70% { box-shadow: 0 0 0 7px rgba(215, 38, 61, 0); } 100% { box-shadow: 0 0 0 0 rgba(215, 38, 61, 0); } }
+@media (prefers-reduced-motion: reduce) { .sgnl-home-live__dot { animation: none; } }
