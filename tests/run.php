@@ -646,8 +646,8 @@ t_ok( ! sgnl_is_doc_url( home_url( '/wp-content/uploads/2026/12/bild.jpg' ) ), '
 t_ok( ! sgnl_is_doc_url( home_url( '/terminplan/' ) ), 'Normale Seiten sind kein Dokument' );
 t_ok( ! sgnl_is_doc_url( 'mailto:info@sgnl.de' ), 'E-Mail-Links sind kein Dokument' );
 $dl = sgnl_doc_links_filter( '<p><a href="/wp-content/uploads/a.pdf">A</a> <a href="/x.pdf" target="_self" rel="nofollow">B</a> <a href="/seite/">C</a> <a href="/b.pdf" download>D</a></p>' );
-t_has( $dl, '<a href="/wp-content/uploads/a.pdf" target="_blank" rel="noopener">', 'PDF-Link bekommt target="_blank"' );
-t_has( $dl, 'target="_blank" rel="nofollow noopener"', 'Vorhandenes target="_self" wird ersetzt, rel bleibt erhalten' );
+t_ok( (bool) preg_match( '#<a (?=[^>]*href="/wp-content/uploads/a\.pdf")(?=[^>]*target="_blank")(?=[^>]*rel="noopener")[^>]*>A</a>#', $dl ), 'PDF-Link bekommt target="_blank"' );
+t_ok( (bool) preg_match( '#<a (?=[^>]*href="/x\.pdf")(?=[^>]*target="_blank")(?=[^>]*rel="nofollow noopener")[^>]*>B</a>#', $dl ), 'Vorhandenes target="_self" wird ersetzt, rel bleibt erhalten' );
 t_has( $dl, '<a href="/seite/">C</a>', 'Normale Links bleiben unverändert' );
 t_has( $dl, '<a href="/b.pdf" download>', 'Download-Links bleiben unverändert' );
 t_has( sgnl_events_doc_link( home_url( '/wp-content/uploads/m.pdf' ), 'Meldeergebnis' ), 'target="_blank"', 'Unterlagen eines Termins (eigene PDFs) öffnen in neuem Tab' );
