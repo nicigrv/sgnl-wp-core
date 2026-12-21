@@ -206,6 +206,15 @@ Nach Schritt 7 (a und b) läuft alles auf sgnl.de – die Subdomain wird nicht m
 - **Formular:** Mitglied (Name, Geburtsdatum, optional Mitgliedsnummer), wer meldet (Mitglied selbst oder Eltern),
   dann die Bereiche wählen: **Anschrift, Telefon, E-Mail-Adresse, Sonstiges**. Nur die gewählten Bereiche klappen auf.
   Optional „gilt auch für“ weitere Familienmitglieder.
+- **Bestätigung per Code (ab 1.20.0):** Nach dem Ausfüllen geht ein 6-stelliger Code an die angegebene E-Mail-Adresse
+  (30 Minuten gültig, 5 Versuche, bis zu 3 Codes). Erst mit dem richtigen Code wird die Meldung gespeichert und
+  weitergegeben. Ohne Code passiert nichts, die vorgemerkten Angaben verfallen.
+- **Hinterlegte E-Mail-Adresse (ab 1.20.0):** Nach der Bestätigung sucht die Website das Mitglied in der Datenbank des
+  Anmeldeportals (Name + Geburtsdatum, sonst Mitgliedsnummer + Geburtsdatum) und schickt an die dort hinterlegte
+  Adresse einen Hinweis – ohne die neuen Angaben. Das Ergebnis steht im PDF, in der Mail an den Verein und im
+  Dashboard unter „Prüfung“; „ACHTUNG“ heißt: vor dem Eintragen nachfragen.
+  **Einrichten:** im Anmeldeportal unter Mitglieder → „Verbindung zur Vereinswebsite“ einen Schlüssel erzeugen und hier
+  unter Datenänderungen → Einstellungen → „Schlüssel Anmeldeportal“ eintragen.
 - **Bankverbindung nur per E-Mail:** Eine neue Bankverbindung lässt sich nicht online ändern. Das Formular zeigt
   stattdessen einen Hinweis mit E-Mail-Link (Einstellungen → **„Bankverbindung an“**, z. B. Kassenwart; leer = erster
   Empfänger). Schreibt jemand trotzdem eine IBAN unter „Sonstiges“, wird die Meldung mit diesem Hinweis abgelehnt –
@@ -214,7 +223,7 @@ Nach Schritt 7 (a und b) läuft alles auf sgnl.de – die Subdomain wird nicht m
   Meldungen). Knopf **PDF** = ausgefülltes Formular „Änderung der Mitgliedsdaten“ zum Ablegen/Drucken.
   Nach dem Eintragen **„Erledigt“** anhaken (Datum und Bearbeiter landen auch im PDF), dazu eine interne Notiz.
 - **Mails:** An die Empfänger mit allen Angaben und dem PDF im Anhang – oder datensparsam
-  nur ein Hinweis mit Link. Das Mitglied bekommt eine Eingangsbestätigung; „Antworten“ geht jeweils an die andere Seite.
+  nur ein Hinweis mit Link. Die angegebene Adresse bekommt immer eine Bestätigung; „Antworten“ geht jeweils an die andere Seite.
 - **Wer sieht die Daten:** nur Administratoren und die neue Rolle **„Mitgliederverwaltung“** (keine Redakteure).
 - **Datenschutz:** Erledigte Meldungen werden nach 180 Tagen automatisch gelöscht (einstellbar). Die Meldungen sind
   in **Werkzeuge → Personenbezogene Daten exportieren/löschen** eingebunden.

@@ -7,7 +7,8 @@ Vereinsfunktionen für [sgnl.de](https://sgnl.de), gehört zum Theme
 - **Cookie-Banner** (externe iFrames und Chatwoot erst nach Zustimmung)
 - **Hinweise (Popup)** mit Zeitraum und Ort
 - **Kontaktdaten ändern**: Formular für Mitglieder (Block „Kontaktdaten ändern“, `[sgnl_kontaktdaten]`),
-  Meldungen unter Dashboard → Datenänderungen mit PDF und Mail an die Mitgliederverwaltung
+  Bestätigung per E-Mail-Code, danach Meldung unter Dashboard → Datenänderungen mit PDF und Mail an die
+  Mitgliederverwaltung, Hinweis an die in der Mitgliederdatenbank (Anmeldeportal) hinterlegte Adresse
   (Anschrift, Telefon, E-Mail – Bankverbindung nur per E-Mail)
 - **Mediathek-Ordner** (ersetzt FileBird): Ordnerbaum links in Medien → Mediathek (Raster und Liste)
   und in der Medienauswahl im Editor, Dateien und Ordner per Drag & Drop verschieben, Uploads landen im

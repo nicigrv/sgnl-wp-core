@@ -63,7 +63,12 @@ class SGNL_Kontaktdaten_PDF extends SGNL_Events_PDF {
 
 		$new_page( true );
 
-		foreach ( sgnl_kd_sections( $d ) as $sec ) {
+		$secs     = sgnl_kd_sections( $d );
+		$pruefung = sgnl_kd_pruefung_rows( $id );
+		if ( $pruefung ) {
+			$secs[] = array( 'title' => 'Prüfung', 'rows' => $pruefung );
+		}
+		foreach ( $secs as $sec ) {
 			$rows = array();
 			foreach ( $sec['rows'] as $r ) {
 				$label = self::wrap( self::enc( $r[0] ), false, 9, $lw - 14 );
@@ -129,7 +134,7 @@ class SGNL_Kontaktdaten_PDF extends SGNL_Events_PDF {
 		// Fußzeilen.
 		$total = count( $pdf->pages );
 		$host  = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$foot  = 'Online übermittelt über das Formular „Kontaktdaten ändern“ auf ' . $host . ' am ' . $eing . ' – ohne Unterschrift.';
+		$foot  = 'Online übermittelt über das Formular „Kontaktdaten ändern“ auf ' . $host . ' am ' . $eing . ( $pruefung ? ' – per E-Mail-Code bestätigt.' : ' – ohne Unterschrift.' );
 		foreach ( $pdf->pages as $i => $pg ) {
 			$pdf->p = $i;
 			$pdf->hline( $x0, self::W - self::M, self::H - 38, $line, 0.6 );

@@ -44,6 +44,10 @@
 		var alert = root.querySelector('.sgnl-kd__alert');
 		if (alert) { alert.focus(); }
 	});
+	// Code eingeben: Knöpfe gegen Doppelklick sperren
+	document.querySelectorAll('.sgnl-kd__codeform, .sgnl-kd__resend').forEach(function (f) {
+		f.addEventListener('submit', function () { f.querySelector('button').disabled = true; });
+	});
 	var done = document.querySelector('.sgnl-kd__done');
-	if (done) { done.focus(); }
+	if (done && !done.querySelector('#sgnl-kd-code')) { done.focus(); }
 })();

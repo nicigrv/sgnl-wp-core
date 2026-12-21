@@ -111,6 +111,18 @@
 .sgnl-kd .sgnl-kd__done h3 { margin: 0 0 .5rem; color: var(--kd-navy); }
 .sgnl-kd__done p { margin: .5rem auto 0; max-width: 52ch; color: var(--kd-muted); }
 
+/* Code eingeben */
+.sgnl-kd__codeform { max-width: 22rem; margin: 1.5rem auto 0; }
+.sgnl-kd__codeform label { display: block; margin-bottom: .4rem; font-weight: 600; color: var(--kd-navy); }
+.sgnl-kd .sgnl-kd__codeform input[type="text"] { width: 100%; text-align: center; font-size: 1.75rem; font-weight: 700; letter-spacing: .3em; padding: .6rem .5rem .6rem .8em; font-variant-numeric: tabular-nums; }
+.sgnl-kd .sgnl-kd__codeform input[aria-invalid="true"] { border-color: var(--kd-red); }
+.sgnl-kd__codeform .sgnl-kd__submit { justify-content: center; margin-top: 1.1rem; }
+.sgnl-kd__resend { margin-top: 1.25rem; font-size: .92rem; }
+/* Nur ein Textlink – die Knopf-Gestaltung des Themes hier bewusst aufheben */
+.sgnl-kd .sgnl-kd__resend button[type="submit"] { font: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; transform: none; min-height: 0; padding: 0; color: var(--kd-primary); text-decoration: underline; cursor: pointer; }
+.sgnl-kd .sgnl-kd__resend button[type="submit"]:hover { background: none; box-shadow: none; transform: none; color: var(--kd-navy); }
+.sgnl-kd__done .sgnl-kd__info { padding: .6rem 1rem; border-radius: 12px; background: #E3F5EA; color: #0B5A2D; }
+
 @media (max-width: 600px) {
 	.sgnl-kd__submit button { width: 100%; }
 	.sgnl-kd__submit .sgnl-kd__hint { margin: .6rem 0 0; }

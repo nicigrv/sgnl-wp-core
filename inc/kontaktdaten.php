@@ -7,9 +7,11 @@
  *
  * - Block „Kontaktdaten ändern“ (bzw. [sgnl_kontaktdaten]) zeigt das Formular auf einer Seite.
  *   Funktioniert auch ohne JavaScript; mit JavaScript klappen nur die gewählten Bereiche auf.
- * - Jede Meldung wird als Formular gespeichert: Dashboard → Datenänderungen (Status neu/erledigt,
+ * - Vor dem Speichern bestätigt das Mitglied seine E-Mail-Adresse mit einem Code (inc/kontaktdaten-code.php).
+ * - Jede bestätigte Meldung wird als Formular gespeichert: Dashboard → Datenänderungen (Status neu/erledigt,
  *   Notiz, PDF „Änderung der Mitgliedsdaten“ zum Ablegen oder Ausdrucken).
- * - Benachrichtigung per Mail an die eingestellten Empfänger (mit PDF), Eingangsbestätigung an das Mitglied.
+ * - Danach Mail an die eingestellten Empfänger (mit PDF), Bestätigung an die angegebene Adresse und Hinweis
+ *   an die in der Mitgliederdatenbank hinterlegte Adresse.
  * - Erledigte Meldungen werden nach der eingestellten Frist automatisch gelöscht (Standard 180 Tage).
  * - Sehen und bearbeiten dürfen nur Administratoren und die Rolle „Mitgliederverwaltung“.
  * - Schutz vor Spam: verstecktes Feld, Mindestzeit zum Ausfüllen, höchstens 5 Meldungen pro Stunde je Anschluss.
@@ -21,6 +23,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/kontaktdaten-code.php';
+
 /* =========================================================================
  * Einstellungen
  * ====================================================================== */
@@ -31,10 +35,10 @@ function sgnl_kd_settings() {
 	return wp_parse_args( is_array( $s ) ? $s : array(), array(
 		'empfaenger'    => (string) get_option( 'admin_email' ),
 		'mail_inhalt'   => 'voll',
-		'bestaetigung'  => '1',
 		'loeschen_tage' => 180,
 		'bank_email'    => '',
-		'intro'         => __( 'Neue Anschrift, Telefonnummer oder E-Mail-Adresse? Hier kannst du die Änderung schnell online melden. Wir tragen sie in die Mitgliederverwaltung ein.', 'sgnl-core' ),
+		'portal_schluessel' => '',
+		'intro'         => __( 'Neue Anschrift, Telefonnummer oder E-Mail-Adresse? Hier kannst du die Änderung schnell online melden. Du bestätigst sie mit einem Code, den wir dir per E-Mail schicken. Wir tragen sie in die Mitgliederverwaltung ein.', 'sgnl-core' ),
 	) );
 }
 
@@ -77,7 +81,7 @@ function sgnl_kd_labels() {
 		'nachricht'      => __( 'Nachricht', 'sgnl-core' ),
 		'familie'        => __( 'Gilt auch für', 'sgnl-core' ),
 		'gueltig_ab'     => __( 'Gültig ab', 'sgnl-core' ),
-		'kontakt_email'  => __( 'E-Mail für Rückfragen', 'sgnl-core' ),
+		'kontakt_email'  => __( 'E-Mail-Adresse', 'sgnl-core' ),
 		'datenschutz'    => __( 'Datenschutz', 'sgnl-core' ),
 	);
 }
@@ -276,7 +280,7 @@ function sgnl_kd_validate( array $in ) {
 		$d['kontakt_email'] = $d['email_neu'];
 	}
 	if ( ! is_email( $d['kontakt_email'] ) ) {
-		$err['kontakt_email'] = __( 'Bitte eine E-Mail-Adresse für Rückfragen angeben.', 'sgnl-core' );
+		$err['kontakt_email'] = __( 'Bitte deine E-Mail-Adresse angeben – dorthin schicken wir den Bestätigungscode.', 'sgnl-core' );
 	}
 	if ( '1' !== $d['datenschutz'] ) {
 		$err['datenschutz'] = __( 'Bitte der Verarbeitung der Angaben zustimmen.', 'sgnl-core' );
@@ -565,12 +569,12 @@ function sgnl_kd_spam_check( array $in, $ip ) {
  *
  * @param array  $in Rohdaten (ohne Slashes).
  * @param string $ip Anschluss.
- * @return array { ok: bool, id: int, errors: array, data: array }
+ * @return array { ok: bool, token: string, errors: array, data: array } – token leer = Spam, nichts vorgemerkt
  */
 function sgnl_kd_handle( array $in, $ip = '' ) {
 	$spam = sgnl_kd_spam_check( $in, $ip );
 	if ( 'zu-schnell' === $spam || 'token' === $spam ) {
-		return array( 'ok' => false, 'id' => 0, 'data' => $in, 'errors' => array( '_form' => __( 'Das ging zu schnell – bitte noch einmal auf „Änderung senden“ klicken.', 'sgnl-core' ) ) );
+		return array( 'ok' => false, 'id' => 0, 'data' => $in, 'errors' => array( '_form' => __( 'Das ging zu schnell – bitte noch einmal auf „Weiter“ klicken.', 'sgnl-core' ) ) );
 	}
 	if ( 'zu-viele' === $spam ) {
 		return array( 'ok' => false, 'id' => 0, 'data' => $in, 'errors' => array( '_form' => __( 'Von diesem Anschluss kamen gerade viele Meldungen. Bitte später noch einmal versuchen.', 'sgnl-core' ) ) );
@@ -583,14 +587,12 @@ function sgnl_kd_handle( array $in, $ip = '' ) {
 	if ( $v['errors'] ) {
 		return array( 'ok' => false, 'id' => 0, 'data' => $v['data'], 'errors' => $v['errors'] );
 	}
-	$id = sgnl_kd_save( $v['data'] );
-	if ( ! $id ) {
-		return array( 'ok' => false, 'id' => 0, 'data' => $v['data'], 'errors' => array( '_form' => __( 'Die Meldung konnte gerade nicht gespeichert werden. Bitte später noch einmal versuchen.', 'sgnl-core' ) ) );
+	// Noch nichts speichern: erst den Code an die angegebene Adresse schicken.
+	$start = sgnl_kd_start( $v['data'], $ip );
+	if ( '' !== $start['error'] ) {
+		return array( 'ok' => false, 'token' => '', 'data' => $v['data'], 'errors' => array( '_form' => $start['error'] ) );
 	}
-	$key = 'sgnl_kd_rate_' . md5( (string) $ip );
-	set_transient( $key, (int) get_transient( $key ) + 1, HOUR_IN_SECONDS );
-	sgnl_kd_notify( $id );
-	return array( 'ok' => true, 'id' => $id, 'data' => $v['data'], 'errors' => array() );
+	return array( 'ok' => true, 'token' => $start['token'], 'data' => $v['data'], 'errors' => array() );
 }
 
 /* Absenden: vor der Ausgabe der Seite verarbeiten, bei Erfolg weiterleiten (kein doppeltes Absenden) */
@@ -603,8 +605,9 @@ add_action( 'template_redirect', function () {
 	$res = sgnl_kd_handle( $in, $ip );
 	nocache_headers();
 	if ( $res['ok'] ) {
-		$url = remove_query_arg( 'kontaktdaten', get_permalink() ? get_permalink() : home_url( '/' ) );
-		wp_safe_redirect( add_query_arg( 'kontaktdaten', 'gesendet', $url ) . '#kontaktdaten', 303 );
+		$url  = get_permalink() ? get_permalink() : home_url( '/' );
+		$args = array( 'kontaktdaten' => 'code', 'vorgang' => $res['token'] ? $res['token'] : bin2hex( random_bytes( 16 ) ) );
+		wp_safe_redirect( add_query_arg( $args, $url ) . '#kontaktdaten', 303 );
 		exit;
 	}
 	$GLOBALS['sgnl_kd_state'] = $res;
@@ -628,13 +631,16 @@ function sgnl_kd_render( $attrs = array() ) {
 	if ( ! $is_ssr && 'gesendet' === ( $_GET['kontaktdaten'] ?? '' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 		return '<div id="kontaktdaten" class="sgnl-kd' . esc_attr( $align ) . '"><div class="sgnl-kd__done" role="status" tabindex="-1">'
 			. '<span class="sgnl-kd__done-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-			. '<h3>' . esc_html__( 'Vielen Dank – deine Änderung ist angekommen.', 'sgnl-core' ) . '</h3>'
-			. '<p>' . esc_html__( 'Wir tragen sie so bald wie möglich in die Mitgliederverwaltung ein. Eine Bestätigung ist per E-Mail unterwegs. Bei Rückfragen melden wir uns.', 'sgnl-core' ) . '</p>'
+			. '<h3>' . esc_html__( 'Vielen Dank – deine Änderung ist bestätigt.', 'sgnl-core' ) . '</h3>'
+			. '<p>' . esc_html__( 'Sie ist jetzt bei der Mitgliederverwaltung und wird so bald wie möglich eingetragen. Eine Bestätigung ist per E-Mail unterwegs – auch an die bei uns hinterlegte Adresse, falls es eine andere ist.', 'sgnl-core' ) . '</p>'
 			. '<p><a href="' . esc_url( remove_query_arg( 'kontaktdaten' ) ) . '#kontaktdaten">' . esc_html__( 'Weitere Änderung melden', 'sgnl-core' ) . '</a></p>'
 			. '</div></div>';
 	}
 
 	wp_enqueue_script( 'sgnl-kontaktdaten' );
+	if ( ! $is_ssr && 'code' === ( $_GET['kontaktdaten'] ?? '' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+		return sgnl_kd_render_code( is_string( $_GET['vorgang'] ?? null ) ? sanitize_key( $_GET['vorgang'] ) : '', $align ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+	}
 	$state  = $GLOBALS['sgnl_kd_state'] ?? array( 'data' => array(), 'errors' => array() );
 	$d      = (array) $state['data'];
 	$err    = (array) $state['errors'];
@@ -671,7 +677,7 @@ function sgnl_kd_render( $attrs = array() ) {
 	};
 	$privacy = get_privacy_policy_url();
 	$privacy = $privacy ? $privacy : home_url( '/datenschutz/' );
-	$action  = $is_ssr ? '' : remove_query_arg( 'kontaktdaten' );
+	$action  = $is_ssr ? '' : remove_query_arg( array( 'kontaktdaten', 'vorgang', 'erneut' ) );
 
 	ob_start();
 	?>
@@ -779,7 +785,7 @@ function sgnl_kd_render( $attrs = array() ) {
 				<div class="sgnl-kd__grid">
 					<?php
 					echo $field( 'gueltig_ab', 'date', array( 'label' => __( 'Gültig ab (optional)', 'sgnl-core' ), 'hint' => __( 'Leer lassen = ab sofort', 'sgnl-core' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput
-					echo $field( 'kontakt_email', 'email', array( 'label' => __( 'E-Mail für Rückfragen und Bestätigung', 'sgnl-core' ), 'hint' => __( 'Bei einer neuen E-Mail-Adresse oben kannst du das Feld leer lassen.', 'sgnl-core' ), 'attr' => array( 'autocomplete' => 'email' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput
+					echo $field( 'kontakt_email', 'email', array( 'label' => __( 'Deine E-Mail-Adresse', 'sgnl-core' ), 'hint' => __( 'Hierhin schicken wir den Bestätigungscode. Bei einer neuen E-Mail-Adresse oben kannst du das Feld leer lassen – der Code geht dann dorthin.', 'sgnl-core' ), 'attr' => array( 'autocomplete' => 'email' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 					echo $field( 'familie', 'textarea', array( 'class' => 'is-wide', 'label' => __( 'Gilt die Änderung auch für weitere Familienmitglieder? (optional)', 'sgnl-core' ), 'hint' => __( 'Vor- und Nachname, je eine Zeile', 'sgnl-core' ), 'attr' => array( 'rows' => '2' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput
 					?>
 				</div>
@@ -792,7 +798,7 @@ function sgnl_kd_render( $attrs = array() ) {
 					);
 					?>
 				</span> <span class="sgnl-kd__req" aria-hidden="true">*</span></label><?php echo $msg( 'datenschutz' ); // phpcs:ignore WordPress.Security.EscapeOutput ?></p>
-				<p class="sgnl-kd__submit"><button type="submit"<?php echo $is_ssr ? ' disabled' : ''; ?>><?php esc_html_e( 'Änderung senden', 'sgnl-core' ); ?></button> <span class="sgnl-kd__hint"><?php esc_html_e( '* Pflichtfeld', 'sgnl-core' ); ?></span></p>
+				<p class="sgnl-kd__submit"><button type="submit"<?php echo $is_ssr ? ' disabled' : ''; ?>><?php esc_html_e( 'Weiter – Code anfordern', 'sgnl-core' ); ?></button> <span class="sgnl-kd__hint"><?php esc_html_e( '* Pflichtfeld', 'sgnl-core' ); ?></span></p>
 			</fieldset>
 		</form>
 	</div>
@@ -821,8 +827,14 @@ function sgnl_kd_text( array $d ) {
 	return $out;
 }
 
+/** Empfänger der Meldungen beim Verein */
+function sgnl_kd_recipients() {
+	return array_values( array_filter( array_map( 'trim', explode( ',', (string) sgnl_kd_settings()['empfaenger'] ) ), 'is_email' ) );
+}
+
 /**
- * Benachrichtigung an den Verein und Bestätigung an das Mitglied.
+ * Nach der Bestätigung per Code: Hinweis an die hinterlegte Adresse, Formular an den Verein,
+ * Bestätigung an die angegebene Adresse.
  *
  * @param int $id Meldung.
  */
@@ -831,8 +843,15 @@ function sgnl_kd_notify( $id ) {
 	$d    = sgnl_kd_data( $id );
 	$club = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 	$name = trim( ( $d['vorname'] ?? '' ) . ' ' . ( $d['nachname'] ?? '' ) );
-	$to   = array_filter( array_map( 'trim', explode( ',', (string) $s['empfaenger'] ) ), 'is_email' );
+	$to   = sgnl_kd_recipients();
 	$link = admin_url( 'post.php?post=' . (int) $id . '&action=edit' );
+
+	// Zuerst die hinterlegte Adresse, damit das Ergebnis im Formular an den Verein steht.
+	sgnl_kd_notify_stored( $id );
+	$pruefung = '';
+	foreach ( sgnl_kd_pruefung_rows( $id ) as $r ) {
+		$pruefung .= $r[0] . ': ' . $r[1] . "\n";
+	}
 
 	if ( $to ) {
 		$subject = sprintf( /* translators: 1: Name, 2: Bereiche */ __( 'Datenänderung: %1$s (%2$s)', 'sgnl-core' ), $name, sgnl_kd_bereiche_text( $d ) );
@@ -845,6 +864,7 @@ function sgnl_kd_notify( $id ) {
 		if ( 'voll' === $s['mail_inhalt'] ) {
 			$body = sprintf( /* translators: %s: Name */ __( 'Über das Formular „Kontaktdaten ändern“ auf der Website ist eine neue Meldung eingegangen (%s).', 'sgnl-core' ), $name ) . "\n"
 				. sgnl_kd_text( $d )
+				. ( $pruefung ? "\nPRÜFUNG\n" . $pruefung : '' )
 				. "\n" . __( 'Die vollständigen Angaben stehen im angehängten PDF und im Dashboard:', 'sgnl-core' ) . "\n" . $link . "\n";
 			$pdf  = sgnl_kd_pdf( $id );
 			$dir  = trailingslashit( get_temp_dir() ) . 'sgnl-kd-' . wp_generate_password( 12, false );
@@ -856,7 +876,8 @@ function sgnl_kd_notify( $id ) {
 			}
 		} else {
 			$body = sprintf( /* translators: %s: Name */ __( 'Über das Formular „Kontaktdaten ändern“ auf der Website ist eine neue Meldung eingegangen (%s).', 'sgnl-core' ), $name ) . "\n\n"
-				. __( 'Geändert:', 'sgnl-core' ) . ' ' . sgnl_kd_bereiche_text( $d ) . "\n\n"
+				. __( 'Geändert:', 'sgnl-core' ) . ' ' . sgnl_kd_bereiche_text( $d ) . "\n"
+				. $pruefung . "\n"
 				. __( 'Die Angaben stehen im Dashboard:', 'sgnl-core' ) . "\n" . $link . "\n";
 		}
 		wp_mail( $to, $subject, $body, $headers, $files );
@@ -866,17 +887,16 @@ function sgnl_kd_notify( $id ) {
 		}
 	}
 
-	if ( '1' === (string) $s['bestaetigung'] && is_email( $d['kontakt_email'] ?? '' ) ) {
+	if ( is_email( $d['kontakt_email'] ?? '' ) ) {
 		$body = __( 'Hallo,', 'sgnl-core' ) . "\n\n"
-			. sprintf( /* translators: %s: Verein */ __( 'vielen Dank – deine Änderung der Mitgliedsdaten ist bei der %s angekommen. Wir tragen sie so bald wie möglich ein.', 'sgnl-core' ), $club ) . "\n\n"
+			. sprintf( /* translators: %s: Verein */ __( 'vielen Dank – du hast deine Änderung der Mitgliedsdaten bei der %s bestätigt. Wir tragen sie so bald wie möglich ein.', 'sgnl-core' ), $club ) . "\n\n"
 			. __( 'Das hast du uns gemeldet:', 'sgnl-core' ) . "\n"
 			. sgnl_kd_text( $d )
 			. "\n" . __( 'Stimmt etwas nicht? Dann antworte einfach auf diese E-Mail.', 'sgnl-core' ) . "\n\n"
 			. __( 'Sportliche Grüße', 'sgnl-core' ) . "\n" . $club . "\n";
 		$headers = array();
-		$reply   = array_values( $to );
-		if ( $reply ) {
-			$headers[] = 'Reply-To: ' . $reply[0];
+		if ( $to ) {
+			$headers[] = 'Reply-To: ' . $to[0];
 		}
 		wp_mail( $d['kontakt_email'], sprintf( /* translators: %s: Verein */ __( 'Deine Datenänderung bei der %s', 'sgnl-core' ), $club ), $body, $headers );
 	}
@@ -1080,7 +1100,12 @@ function sgnl_kd_box_angaben( $post ) {
 		return;
 	}
 	echo '<p style="margin-top:0;color:#646970">' . esc_html( sprintf( /* translators: 1: Nummer, 2: Datum */ __( 'Meldung Nr. %1$d · eingegangen am %2$s Uhr über die Website', 'sgnl-core' ), $post->ID, get_the_date( 'd.m.Y, H:i', $post ) ) ) . '</p>';
-	foreach ( sgnl_kd_sections( $d ) as $sec ) {
+	$secs = sgnl_kd_sections( $d );
+	$pr   = sgnl_kd_pruefung_rows( $post->ID );
+	if ( $pr ) {
+		$secs[] = array( 'title' => __( 'Prüfung', 'sgnl-core' ), 'rows' => $pr );
+	}
+	foreach ( $secs as $sec ) {
 		echo '<h3 style="margin:1.4em 0 .4em;font-size:14px">' . esc_html( $sec['title'] ) . '</h3><table class="widefat striped" style="max-width:760px"><tbody>';
 		foreach ( $sec['rows'] as $r ) {
 			$v = (string) $r[1];
@@ -1155,15 +1180,26 @@ function sgnl_kd_settings_page() {
 	if ( isset( $_POST['sgnl_kd_settings'] ) && check_admin_referer( 'sgnl_kd_settings' ) ) {
 		$in   = wp_unslash( $_POST['sgnl_kd_settings'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$mail = array_filter( array_map( 'sanitize_email', array_map( 'trim', explode( ',', (string) ( $in['empfaenger'] ?? '' ) ) ) ), 'is_email' );
+		// Leeres Feld = gespeicherten Schlüssel behalten.
+		$key = preg_replace( '/[^a-f0-9]/', '', strtolower( (string) ( $in['portal_schluessel'] ?? '' ) ) );
+		$key = ! empty( $in['portal_trennen'] ) ? '' : ( $key ? $key : sgnl_kd_settings()['portal_schluessel'] );
 		update_option( 'sgnl_kontaktdaten', array(
 			'empfaenger'    => implode( ', ', $mail ),
 			'mail_inhalt'   => 'hinweis' === ( $in['mail_inhalt'] ?? '' ) ? 'hinweis' : 'voll',
-			'bestaetigung'  => ! empty( $in['bestaetigung'] ) ? '1' : '0',
+			'portal_schluessel' => $key,
 			'loeschen_tage' => max( 0, min( 3650, (int) ( $in['loeschen_tage'] ?? 180 ) ) ),
 			'bank_email'    => is_email( trim( (string) ( $in['bank_email'] ?? '' ) ) ) ? sanitize_email( trim( $in['bank_email'] ) ) : '',
 			'intro'         => sanitize_textarea_field( $in['intro'] ?? '' ),
 		) );
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Gespeichert.', 'sgnl-core' ) . '</p></div>';
+		if ( '' !== sgnl_kd_portal_key() ) {
+			$t = sgnl_kd_portal_request( array( 'aktion' => 'test' ) );
+			if ( 200 === $t['code'] && ! empty( $t['data']['ok'] ) ) {
+				echo '<div class="notice notice-success"><p>' . esc_html( sprintf( /* translators: %d: Anzahl */ __( 'Verbindung zum Anmeldeportal steht (%d Mitglieder in der Datenbank).', 'sgnl-core' ), (int) ( $t['data']['mitglieder'] ?? 0 ) ) ) . '</p></div>';
+			} else {
+				echo '<div class="notice notice-error"><p>' . esc_html( 403 === $t['code'] ? __( 'Das Anmeldeportal lehnt den Schlüssel ab. Bitte dort unter „Mitglieder“ einen neuen erzeugen und hier eintragen.', 'sgnl-core' ) : sprintf( /* translators: %d: Antwortcode */ __( 'Das Anmeldeportal antwortet nicht wie erwartet (Code %d).', 'sgnl-core' ), $t['code'] ) ) . '</p></div>';
+			}
+		}
 	}
 	if ( isset( $_POST['sgnl_kd_page'] ) && check_admin_referer( 'sgnl_kd_settings' ) ) {
 		$pid = sgnl_kd_create_page();
@@ -1186,7 +1222,11 @@ function sgnl_kd_settings_page() {
 				<tr><th scope="row"><?php esc_html_e( 'Inhalt der Mail', 'sgnl-core' ); ?></th><td>
 					<label><input type="radio" name="sgnl_kd_settings[mail_inhalt]" value="voll" <?php checked( 'voll', $s['mail_inhalt'] ); ?>> <?php esc_html_e( 'Alle Angaben und das Formular als PDF im Anhang', 'sgnl-core' ); ?></label><br>
 					<label><input type="radio" name="sgnl_kd_settings[mail_inhalt]" value="hinweis" <?php checked( 'hinweis', $s['mail_inhalt'] ); ?>> <?php esc_html_e( 'Nur ein Hinweis mit Link – die Angaben gibt es nur im Dashboard (datensparsam)', 'sgnl-core' ); ?></label></td></tr>
-				<tr><th scope="row"><?php esc_html_e( 'Bestätigung', 'sgnl-core' ); ?></th><td><label><input type="checkbox" name="sgnl_kd_settings[bestaetigung]" value="1" <?php checked( '1', $s['bestaetigung'] ); ?>> <?php esc_html_e( 'Eingangsbestätigung an das Mitglied schicken', 'sgnl-core' ); ?></label></td></tr>
+				<tr><th scope="row"><label for="sgnl-kd-portal"><?php esc_html_e( 'Schlüssel Anmeldeportal', 'sgnl-core' ); ?></label></th><td><input type="password" id="sgnl-kd-portal" name="sgnl_kd_settings[portal_schluessel]" value="" class="regular-text" autocomplete="new-password" placeholder="<?php echo esc_attr( '' !== $s['portal_schluessel'] ? __( 'gespeichert – leer lassen zum Behalten', 'sgnl-core' ) : __( 'noch nicht eingerichtet', 'sgnl-core' ) ); ?>">
+					<?php if ( '' !== $s['portal_schluessel'] ) : ?>
+						<label><input type="checkbox" name="sgnl_kd_settings[portal_trennen]" value="1"> <?php esc_html_e( 'Verbindung trennen', 'sgnl-core' ); ?></label>
+					<?php endif; ?>
+					<p class="description"><?php esc_html_e( 'Damit findet die Website die in der Mitgliederdatenbank hinterlegte E-Mail-Adresse und schickt auch dorthin einen Hinweis. Den Schlüssel im Anmeldeportal unter Verwaltung → Mitglieder erzeugen. Beim Speichern wird die Verbindung geprüft.', 'sgnl-core' ); ?></p></td></tr>
 				<tr><th scope="row"><label for="sgnl-kd-days"><?php esc_html_e( 'Automatisch löschen', 'sgnl-core' ); ?></label></th><td><input type="number" id="sgnl-kd-days" name="sgnl_kd_settings[loeschen_tage]" value="<?php echo esc_attr( (string) $s['loeschen_tage'] ); ?>" min="0" max="3650" class="small-text"> <?php esc_html_e( 'Tage nach „erledigt“', 'sgnl-core' ); ?>
 					<p class="description"><?php esc_html_e( 'Erledigte Meldungen werden danach endgültig gelöscht (Datensparsamkeit). 0 = nie.', 'sgnl-core' ); ?></p></td></tr>
 				<tr><th scope="row"><label for="sgnl-kd-intro"><?php esc_html_e( 'Text über dem Formular', 'sgnl-core' ); ?></label></th><td><textarea id="sgnl-kd-intro" name="sgnl_kd_settings[intro]" rows="3" class="large-text"><?php echo esc_textarea( $s['intro'] ); ?></textarea></td></tr>

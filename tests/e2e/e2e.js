@@ -98,7 +98,15 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       overflow > 2 ? fail(`Kontaktdaten (${name}): Seite ${overflow}px zu breit`) : ok(`Kontaktdaten (${name}): passt in die Breite`);
       await page.waitForTimeout(3200);
       await Promise.all([page.waitForNavigation(), page.click('.sgnl-kd__submit button')]);
-      (await page.isVisible('.sgnl-kd__done')) ? ok(`Kontaktdaten (${name}): abgeschickt, Danke-Meldung`) : fail(`Kontaktdaten (${name}): keine Danke-Meldung (${(await page.textContent('.sgnl-kd__alert').catch(() => '')) || ''})`);
+      (await page.isVisible('#sgnl-kd-code')) ? ok(`Kontaktdaten (${name}): Seite „Code eingeben“`) : fail(`Kontaktdaten (${name}): Code-Seite fehlt (${(await page.textContent('.sgnl-kd__alert').catch(() => '')) || ''})`);
+      await page.screenshot({ path: path.join(SHOTS, `kontaktdaten-code-${name}.png`), fullPage: false });
+      await page.fill('#sgnl-kd-code', '111111');
+      await Promise.all([page.waitForNavigation(), page.click('.sgnl-kd__codeform button')]);
+      (await page.isVisible('#sgnl-kd-code-err')) ? ok(`Kontaktdaten (${name}): falscher Code abgelehnt`) : fail(`Kontaktdaten (${name}): falscher Code nicht abgelehnt`);
+      await page.screenshot({ path: path.join(SHOTS, `kontaktdaten-code-falsch-${name}.png`), fullPage: false });
+      await page.fill('#sgnl-kd-code', '123456');
+      await Promise.all([page.waitForNavigation(), page.click('.sgnl-kd__codeform button')]);
+      (await page.isVisible('.sgnl-kd__done:not(.sgnl-kd__code)')) ? ok(`Kontaktdaten (${name}): bestätigt, Danke-Meldung`) : fail(`Kontaktdaten (${name}): keine Danke-Meldung (${(await page.textContent('.sgnl-kd__alert').catch(() => '')) || ''})`);
       await page.screenshot({ path: path.join(SHOTS, `kontaktdaten-danke-${name}.png`), fullPage: false });
       await page.close();
     }

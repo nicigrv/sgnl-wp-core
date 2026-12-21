@@ -995,7 +995,7 @@ $kd_mail = function ( $null, $atts ) {
 	return true;
 };
 add_filter( 'pre_wp_mail', $kd_mail, 10, 2 );
-update_option( 'sgnl_kontaktdaten', array( 'empfaenger' => 'mitglieder@example.org, kasse@example.org', 'mail_inhalt' => 'voll', 'bestaetigung' => '1', 'loeschen_tage' => 180, 'bank_email' => '', 'intro' => 'Testtext über dem Formular' ) );
+update_option( 'sgnl_kontaktdaten', array( 'empfaenger' => 'mitglieder@example.org, kasse@example.org', 'mail_inhalt' => 'voll', 'portal_schluessel' => str_repeat( 'a', 64 ), 'loeschen_tage' => 180, 'bank_email' => '', 'intro' => 'Testtext über dem Formular' ) );
 t_eq( sgnl_kd_bank_email(), 'mitglieder@example.org', 'Bankverbindung an: ohne Einstellung der erste Empfänger' );
 $kd_ok = array_merge( $kd_base, array(
 	'bereiche'      => array( 'anschrift', 'telefon' ),
@@ -1013,22 +1013,85 @@ t_ok( ! $r['ok'] && isset( $r['errors']['_form'] ), 'Zu schnell abgeschickt → 
 $r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => ( time() - 30 ) . '.falsch' ) ), '198.51.100.1' );
 t_ok( ! $r['ok'], 'Gefälschter Zeitstempel → nichts gespeichert' );
 $r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ), 'website' => 'http://spam.example' ) ), '198.51.100.1' );
-t_ok( $r['ok'] && 0 === $r['id'], 'Verstecktes Feld ausgefüllt (Spam) → „erfolgreich“, aber nichts gespeichert' );
+t_ok( $r['ok'] && empty( $r['token'] ), 'Verstecktes Feld ausgefüllt (Spam) → „erfolgreich“, aber nichts gespeichert' );
 t_eq( (int) wp_count_posts( 'sgnl_kontakt' )->publish, (int) $before, '… keine Meldung angelegt' );
 t_eq( count( $GLOBALS['t_mails'] ), 0, '… und keine Mail verschickt' );
 
-$r     = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ) ) ), '198.51.100.1' );
-$kd_id = (int) $r['id'];
-t_ok( $r['ok'] && $kd_id > 0, 'Gültige Meldung wird gespeichert' );
+// Portal vortäuschen
+$GLOBALS['t_portal'] = array( 200, array( 'gefunden' => true, 'emails' => array( 'alt@example.org', 'Max@example.org' ) ) );
+add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
+	if ( false === strpos( $url, '/api_mitglied_mail' ) ) {
+		return $pre;
+	}
+	$GLOBALS['t_portal_req'] = $args['body'];
+	return array( 'headers' => array(), 'body' => wp_json_encode( $GLOBALS['t_portal'][1] ), 'response' => array( 'code' => $GLOBALS['t_portal'][0], 'message' => '' ), 'cookies' => array(), 'filename' => null );
+}, 10, 3 );
+$kd_code = function () {
+	preg_match( '/^ {4}(\d{6})$/m', end( $GLOBALS['t_mails'] )['message'] ?? '', $m );
+	return $m[1] ?? '';
+};
+$kd_falsch = function ( $c ) {
+	return '000000' === $c ? '000001' : '000000';
+};
+
+// Bestätigung per Code
+$r  = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ) ) ), '198.51.100.1' );
+$tk = $r['token'] ?? '';
+t_ok( $r['ok'] && 32 === strlen( $tk ), 'Gültige Angaben werden vorgemerkt' );
+t_eq( (int) wp_count_posts( 'sgnl_kontakt' )->publish, (int) $before, '… aber noch nicht gespeichert' );
+t_eq( count( $GLOBALS['t_mails'] ), 1, '… nur eine Mail: der Code' );
+t_eq( $GLOBALS['t_mails'][0]['to'] ?? '', 'max@example.org', 'Code geht an die angegebene Adresse' );
+t_not( $GLOBALS['t_mails'][0]['message'] ?? '', 'Biedensand', 'Code-Mail enthält keine eingegebenen Angaben' );
+$c1 = $kd_code();
+t_eq( strlen( $c1 ), 6, 'Code ist 6-stellig' );
+t_not( serialize( get_transient( sgnl_kd_pending_key( $tk ) ) ), $c1, 'Code wird nicht im Klartext gespeichert' );
+$v = sgnl_kd_verify( $tk, $kd_falsch( $c1 ) );
+t_ok( ! $v['ok'] && false !== strpos( $v['error'], 'noch 4' ), 'Falscher Code → abgelehnt, 4 Versuche übrig' );
+t_eq( count( $GLOBALS['t_mails'] ), 1, '… keine weitere Mail' );
+t_ok( ! sgnl_kd_resend( $tk )['ok'], 'Erneut senden: erst nach einer Minute' );
+for ( $i = 0; $i < 4; $i++ ) {
+	sgnl_kd_verify( $tk, $kd_falsch( $c1 ) );
+}
+t_ok( ! sgnl_kd_verify( $tk, $c1 )['ok'], 'Nach 5 falschen Eingaben gilt auch der richtige Code nicht mehr' );
+$kd_p = sgnl_kd_pending_get( $tk );
+$kd_p['gesendet'] -= 61;
+sgnl_kd_pending_set( $tk, $kd_p );
+t_ok( sgnl_kd_resend( $tk )['ok'], 'Neuer Code nach einer Minute' );
+$c2 = $kd_code();
+if ( $c1 !== $c2 ) {
+	t_ok( ! sgnl_kd_verify( $tk, $c1 )['ok'], 'Der alte Code gilt nicht mehr' );
+}
+$_GET = array_merge( $_GET, array( 'kontaktdaten' => 'code', 'vorgang' => $tk ) );
+$html = sgnl_kd_render();
+t_has( $html, 'autocomplete="one-time-code"', 'Seite „Code eingeben“' );
+t_ok( false !== strpos( $html, 'm•••@example.org' ) && false === strpos( $html, 'max@example.org' ), '… Adresse nur verkürzt' );
+t_not( $html, 'Biedensand', '… ohne die eingegebenen Angaben' );
+$_GET['vorgang'] = str_repeat( 'f', 32 );
+t_has( sgnl_kd_render(), 'abgelaufen', 'Unbekannter Vorgang → abgelaufen' );
+unset( $_GET['kontaktdaten'], $_GET['vorgang'] );
+
+$GLOBALS['t_mails'] = array();
+$v     = sgnl_kd_verify( $tk, ' ' . substr( $c2, 0, 3 ) . ' ' . substr( $c2, 3 ) );
+$kd_id = (int) $v['id'];
+t_ok( $v['ok'] && $kd_id > 0, 'Richtiger Code → Meldung wird gespeichert (Leerzeichen egal)' );
+t_eq( sgnl_kd_verify( $tk, $c2 )['status'], 'abgelaufen', 'Code gilt nur einmal' );
+t_ok( str_repeat( 'a', 64 ) === ( $GLOBALS['t_portal_req']['schluessel'] ?? '' ) && '2013-05-04' === ( $GLOBALS['t_portal_req']['geburtsdatum'] ?? '' ), 'Portal wird mit Schlüssel und Geburtsdatum gefragt' );
 t_eq( get_the_title( $kd_id ), 'Testfrau, Erika', 'Titel: Nachname, Vorname' );
 t_eq( get_post_meta( $kd_id, '_sgnl_kd_status', true ), 'neu', 'Status „neu“' );
 $kd_d = sgnl_kd_data( $kd_id );
 t_eq( $kd_d['mobil'] ?? '', '0170 1234567', 'Telefonnummer gespeichert' );
 t_ok( ! isset( $kd_d['iban'] ), 'Keine Bankdaten gespeichert' );
 t_eq( sgnl_kd_count_new(), 1, 'Zähler im Menü: 1 neue Meldung' );
-t_eq( count( $GLOBALS['t_mails'] ), 2, 'Zwei Mails: an den Verein und Bestätigung an das Mitglied' );
-$m1 = $GLOBALS['t_mails'][0] ?? array();
-$m2 = $GLOBALS['t_mails'][1] ?? array();
+t_eq( count( $GLOBALS['t_mails'] ), 3, 'Drei Mails: hinterlegte Adresse, Verein, angegebene Adresse' );
+$m0 = $GLOBALS['t_mails'][0] ?? array();
+$m1 = $GLOBALS['t_mails'][1] ?? array();
+$m2 = $GLOBALS['t_mails'][2] ?? array();
+t_eq( $m0['to'] ?? '', 'alt@example.org', 'Hinweis an die hinterlegte Adresse (gleiche Adresse nicht doppelt)' );
+t_has( $m0['message'] ?? '', 'Geändert: Anschrift, Telefon', '… nennt die geänderten Bereiche' );
+t_ok( false === strpos( $m0['message'] ?? '', 'Biedensand' ) && false === strpos( $m0['message'] ?? '', '0170' ), '… aber nicht die neuen Angaben' );
+t_has( $m1['message'] ?? '', 'Bestätigt per Code: max@example.org', 'Mail an den Verein: bestätigte Adresse' );
+t_has( $m1['message'] ?? '', 'Hinweis geschickt an a•••@example.org', '… und Hinweis an die hinterlegte Adresse' );
+t_ok( false === strpos( $m2['message'] ?? '', 'a•••' ) && false === strpos( $m2['message'] ?? '', 'alt@' ), 'Bestätigung an die meldende Person verrät die hinterlegte Adresse nicht' );
 t_eq( (array) ( $m1['to'] ?? array() ), array( 'mitglieder@example.org', 'kasse@example.org' ), 'Mail an beide eingestellten Empfänger' );
 t_has( $m1['subject'] ?? '', 'Erika Testfrau (Anschrift, Telefon)', 'Betreff mit Name und Bereichen' );
 t_has( implode( "\n", (array) ( $m1['headers'] ?? array() ) ), 'Reply-To: Max Testfrau <max@example.org>', 'Antworten gehen an das Mitglied' );
@@ -1036,7 +1099,7 @@ t_has( $m1['message'] ?? '', 'Biedensandstraße 12', 'Mail enthält die neue Ans
 t_has( $m1['message'] ?? '', '0170 1234567', 'Mail enthält die neue Telefonnummer' );
 
 t_ok( 1 === count( $m1['pdf_ok'] ?? array() ) && $m1['pdf_ok'][0], 'PDF hängt an der Mail' );
-t_eq( $m2['to'] ?? '', 'max@example.org', 'Bestätigung an die E-Mail für Rückfragen' );
+t_eq( $m2['to'] ?? '', 'max@example.org', 'Bestätigung an die angegebene Adresse' );
 t_has( $m2['message'] ?? '', 'Biedensandstraße 12', 'Bestätigung nennt die gemeldete Anschrift' );
 $tmp_left = glob( trailingslashit( get_temp_dir() ) . 'sgnl-kd-*' );
 t_eq( $tmp_left ? count( $tmp_left ) : 0, 0, 'Vorübergehende PDF-Datei wieder gelöscht' );
@@ -1059,17 +1122,29 @@ add_filter( 'sgnl_kd_rate_limit', $kd_limit );
 $r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ) ) ), '198.51.100.1' );
 t_ok( ! $r['ok'] && isset( $r['errors']['_form'] ), 'Zu viele Meldungen vom selben Anschluss → abgelehnt' );
 $r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ), 'bereiche' => array( 'email' ), 'email_neu' => 'erika@example.org', 'kontakt_email' => '' ) ), '198.51.100.2' );
-t_ok( $r['ok'] && $r['id'], '… anderer Anschluss geht' );
-$kd_id2 = (int) $r['id'];
+t_ok( $r['ok'] && $r['token'], '… anderer Anschluss geht' );
+$GLOBALS['t_portal'] = array( 200, array( 'gefunden' => false ) );
+$kd_id2 = (int) sgnl_kd_verify( $r['token'], $kd_code() )['id'];
+t_ok( $kd_id2 > 0, 'Kein passendes Mitglied: Meldung kommt trotzdem an' );
+t_has( sgnl_kd_pruefung_rows( $kd_id2 )[1][1], 'ACHTUNG: Kein passendes Mitglied', '… mit Warnung für die Mitgliederverwaltung' );
+$GLOBALS['t_portal'] = array( 500, array() );
+t_eq( sgnl_kd_portal_lookup( $kd_ok )['status'], 'fehler', 'Portal nicht erreichbar wird erkannt' );
+$kd_mlimit = function () {
+	return 1;
+};
+add_filter( 'sgnl_kd_mail_limit', $kd_mlimit );
+$r = sgnl_kd_handle( array_merge( $kd_ok, array( 't' => sgnl_kd_token( time() - 30 ) ) ), '198.51.100.3' );
+t_ok( ! $r['ok'] && isset( $r['errors']['_form'] ), 'Zu viele Codes an dieselbe Adresse → abgelehnt' );
+remove_filter( 'sgnl_kd_mail_limit', $kd_mlimit );
 remove_filter( 'sgnl_kd_rate_limit', $kd_limit );
 
 // Nur Hinweis in der Mail (datensparsam), ohne Bestätigung
 $GLOBALS['t_mails'] = array();
-update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'mail_inhalt' => 'hinweis', 'bestaetigung' => '0' ) ) );
+update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'mail_inhalt' => 'hinweis' ) ) );
 sgnl_kd_notify( $kd_id );
-t_eq( count( $GLOBALS['t_mails'] ), 1, 'Ohne Bestätigung: nur die Mail an den Verein' );
+t_eq( count( $GLOBALS['t_mails'] ), 2, 'Portal nicht erreichbar: Mail an den Verein und Bestätigung gehen trotzdem raus' );
 t_ok( empty( $GLOBALS['t_mails'][0]['attachments'] ) && false === strpos( $GLOBALS['t_mails'][0]['message'], 'Biedensand' ) && false !== strpos( $GLOBALS['t_mails'][0]['message'], 'post.php?post=' . $kd_id ), 'Nur Hinweis: kein PDF, keine Angaben, Link ins Dashboard' );
-update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'mail_inhalt' => 'voll', 'bestaetigung' => '1', 'empfaenger' => 'mitglieder@example.org' ) ) );
+update_option( 'sgnl_kontaktdaten', array_merge( sgnl_kd_settings(), array( 'mail_inhalt' => 'voll', 'portal_schluessel' => '', 'empfaenger' => 'mitglieder@example.org' ) ) );
 remove_filter( 'pre_wp_mail', $kd_mail, 10 );
 
 // Formular
@@ -1113,6 +1188,9 @@ t_ok( $kd_page && false !== strpos( get_post_field( 'post_content', $kd_page ), 
 t_eq( sgnl_kd_create_page(), $kd_page, '… nur einmal' );
 t_eq( sgnl_kd_find_page(), $kd_page, 'Einstellungen finden die Seite' );
 $urls[] = wp_make_link_relative( get_permalink( $kd_page ) );
+// Browser-Tests: fester Code und keine echten Mails
+wp_mkdir_p( WPMU_PLUGIN_DIR );
+file_put_contents( WPMU_PLUGIN_DIR . '/sgnl-kd-test.php', "<?php\nadd_filter( 'sgnl_kd_code', function () { return '123456'; } );\nadd_filter( 'pre_wp_mail', '__return_true' );\n" );
 
 /* =========================================================================
  * Mediathek-Ordner (ersetzt FileBird)
