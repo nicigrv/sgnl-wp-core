@@ -444,7 +444,8 @@ function sgnl_people_render( $a = array() ) {
 		}
 		$h .= '</div>';
 	}
-	return $h . '</div>' . sgnl_people_css();
+	$h .= '</div>';
+	return ( function_exists( 'sgnl_team_tiles' ) ? sgnl_team_tiles( $h ) : $h ) . sgnl_people_css();
 }
 
 /** Initialen, wenn kein Foto da ist */

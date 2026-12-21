@@ -1,0 +1,88 @@
+/* SG Neptun – Team-Kacheln „Bahnkarte“ (überschreibt die Karten aus dem Theme) */
+.sgnl-team.sgnl-team--bahn {
+	--tile-gap: 16px;
+	display: flex !important; flex-wrap: wrap; align-items: stretch;
+	gap: var(--tile-gap) !important;
+	/* mittig (Standard) bzw. linksbündig (is-team-left) kommt weiter aus dem Theme */
+}
+.sgnl-team.sgnl-team--bahn > .sgnl-tile {
+	position: relative; overflow: hidden;
+	display: grid !important;
+	grid-template-columns: 92px minmax(0, 1fr);
+	grid-template-rows: 1fr auto auto auto auto 1fr;
+	column-gap: 16px;
+	align-items: center;
+	text-align: left;
+	margin: 0 !important;
+	padding: 20px 18px 16px !important;
+	flex: 0 1 calc((100% - 2 * var(--tile-gap)) / 3); min-width: min(100%, 17rem); max-width: 100%;
+	background: #fff;
+	border: 1px solid var(--line, #DCE6F0);
+	border-radius: var(--radius, 18px);
+	box-shadow: var(--shadow, 0 1px 2px rgba(7, 29, 64, .06), 0 8px 24px rgba(7, 29, 64, .06));
+	transition: transform .2s ease, box-shadow .2s ease;
+}
+.sgnl-team.sgnl-team--bahn > .sgnl-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift, 0 2px 4px rgba(7, 29, 64, .06), 0 18px 40px rgba(7, 29, 64, .12)); }
+/* Bahnleine oben */
+.sgnl-team.sgnl-team--bahn > .sgnl-tile::before {
+	content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+	background: var(--lane, linear-gradient(90deg, #D7263D 0 20%, #1F44B8 20% 30%, #8FC9EC 30% 40%, #1F44B8 40% 50%, #8FC9EC 50% 60%, #1F44B8 60% 70%, #8FC9EC 70% 80%, #D7263D 80% 100%));
+	-webkit-mask: var(--lane-mask, repeating-linear-gradient(90deg, #000 0 8.2%, transparent 8.2% 10%));
+	mask: var(--lane-mask, repeating-linear-gradient(90deg, #000 0 8.2%, transparent 8.2% 10%));
+}
+.sgnl-team--bahn > .sgnl-tile > * { grid-column: 2; margin: 0 !important; min-width: 0; }
+.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img {
+	grid-column: 1; grid-row: 1 / -1; align-self: center;
+	width: 92px !important; height: 92px; margin: 0 !important;
+	border-radius: 16px; overflow: hidden; background: var(--water, #EEF5FA);
+}
+.sgnl-team--bahn .sgnl-tile__img img {
+	width: 92px !important; height: 92px !important; max-width: none;
+	object-fit: cover; object-position: center 22%;
+	border-radius: 16px !important; box-shadow: none !important; display: block;
+}
+.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img--initialen {
+	display: flex; align-items: center; justify-content: center;
+	background: var(--navy, #0B2A5B); color: #fff;
+	font-family: var(--font-wide, "Lexend Exa", Lexend, sans-serif); font-size: 1.6rem; font-weight: 600; letter-spacing: .04em;
+}
+.sgnl-team--bahn .sgnl-tile__name { grid-row: 2; font-size: 1.06rem !important; line-height: 1.25; color: var(--navy, #0B2A5B); overflow-wrap: anywhere; }
+.sgnl-team--bahn .sgnl-tile > p { grid-row: 3; margin-top: .4rem !important; font-size: .9rem; line-height: 1.45; color: var(--muted, #5B6B83); }
+.sgnl-team--bahn .sgnl-tile__tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.sgnl-team--bahn .sgnl-tag {
+	display: inline-block; padding: .22em .7em; border-radius: 999px;
+	background: var(--water, #EEF5FA); color: var(--navy, #0B2A5B);
+	font-size: .78rem; font-weight: 500; line-height: 1.35; white-space: nowrap;
+}
+.sgnl-team--bahn .sgnl-tile > p.sgnl-person__tel { grid-row: 4; margin-top: .25rem !important; font-size: .85rem; }
+.sgnl-team--bahn .sgnl-person__initialen { width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--navy, #0B2A5B) !important; color: #fff !important; font-size: 1.6rem !important; }
+.sgnl-team--bahn .sgnl-tile__actions { grid-row: 5; align-self: start; justify-content: flex-start !important; margin-top: .6rem !important; padding-top: 0 !important; }
+.sgnl-team--bahn .sgnl-tile__actions .wp-block-button__link { font-size: .8rem !important; padding: .32em .9em !important; }
+
+/* Aufruf („Dein Platz“) über die ganze Breite */
+.sgnl-team.sgnl-team--bahn > .sgnl-tile--cta {
+	flex-basis: 100%;
+	display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .5rem 1.5rem;
+	padding: 22px 24px 18px !important; text-align: left;
+	background: var(--navy, #0B2A5B); border-color: var(--navy, #0B2A5B); color: #fff;
+}
+.sgnl-team--bahn > .sgnl-tile--cta > * { grid-column: auto; }
+.sgnl-team--bahn > .sgnl-tile--cta h3 { color: #fff !important; font-size: 1.15rem !important; flex: 0 0 auto; }
+.sgnl-team--bahn > .sgnl-tile--cta p { flex: 1 1 20rem; color: rgba(255, 255, 255, .85) !important; margin: 0 !important; }
+.sgnl-team--bahn > .sgnl-tile--cta .wp-block-buttons { margin: 0 !important; padding: 0 !important; flex: 0 0 auto; }
+.sgnl-team--bahn > .sgnl-tile--cta .wp-block-button__link { background: #fff !important; color: var(--navy, #0B2A5B) !important; }
+
+@media (max-width: 1100px) {
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile { flex-basis: calc((100% - var(--tile-gap)) / 2); }
+}
+@media (max-width: 640px) {
+	.sgnl-team.sgnl-team--bahn { --tile-gap: 12px; }
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile { flex-basis: 100%; grid-template-columns: 76px minmax(0, 1fr); column-gap: 14px; padding: 16px 14px 13px !important; }
+	.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img, .sgnl-team--bahn .sgnl-tile__img img { width: 76px !important; height: 76px !important; }
+	.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img--initialen { font-size: 1.35rem; }
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile--cta { padding: 18px 16px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile { transition: none; }
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile:hover { transform: none; }
+}

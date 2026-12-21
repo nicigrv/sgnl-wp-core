@@ -271,3 +271,13 @@ Design → **Weihnachten & Silvester**. Standard ist „Automatisch“:
 Besucher können die Effekte unten links ausschalten. Bei „Bewegung reduzieren“ im Betriebssystem gibt es keine
 Animationen. Zum Ausprobieren gibt es „Immer Weihnachten“ bzw. „Immer Happy New Year“ – danach zurück auf
 „Automatisch“ stellen.
+
+## Team-Karten „Bahnkarte“ (ab Version 1.18.0)
+Alle Team-Karten (Gruppen mit der Klasse `sgnl-team`, z. B. Vorstand und Trainerteam) und der Block „Personen“
+werden automatisch als Bahnkarten dargestellt – die Seiten müssen nicht umgebaut werden:
+- quer: Foto links, rechts Name, Aufgaben als Schilder („1. Mannschaft / Schwimmschule“ → zwei Schilder), E-Mail-Knopf
+- Bahnleine oben auf jeder Karte; 3 Karten nebeneinander, Tablet 2, Handy 1
+- ohne Foto: Initialen in Vereinsblau. Tipp: Platzhalter-Silhouetten (schwarze Umrisse) einfach aus der Karte
+  löschen – dann erscheinen automatisch die Initialen.
+- Karte ohne Foto, aber mit Knopf (z. B. „Dein Platz“) → breiter Aufruf in Vereinsblau
+- „mittig“ bzw. „linksbündig“ (Klasse `is-team-left`) gilt weiter.

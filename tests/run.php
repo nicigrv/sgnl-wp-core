@@ -354,6 +354,43 @@ t_has( get_post( $teams )->post_content, 'Unsere Trainingsgruppen im Überblick'
 $urls[] = '/ueber-uns/unsere-mannschaften/';
 $urls[] = '/ueber-uns/unsere-mannschaften/1-mannschaft/';
 
+// Team-Karten „Bahnkarte“ (Vorstand / Trainerteam)
+$bahn_card = function ( $name, $rolle, $img = 0, $mail = '' ) {
+	$h = "<!-- wp:group -->\n<div class=\"wp-block-group\">";
+	if ( $img ) {
+		$h .= "<!-- wp:image {\"id\":{$img},\"className\":\"is-style-sgnl-portrait\"} -->\n<figure class=\"wp-block-image is-style-sgnl-portrait\"><img src=\"" . wp_get_attachment_url( $img ) . "\" alt=\"\" class=\"wp-image-{$img}\"/></figure>\n<!-- /wp:image -->\n\n";
+	}
+	$h .= "<!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\">{$name}</h3>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>{$rolle}</p>\n<!-- /wp:paragraph -->";
+	if ( $mail ) {
+		$h .= "\n\n<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button {\"className\":\"is-style-sgnl-mail\"} -->\n<div class=\"wp-block-button is-style-sgnl-mail\"><a class=\"wp-block-button__link wp-element-button\" href=\"mailto:{$mail}\">E-Mail</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons -->";
+	}
+	return $h . "</div>\n<!-- /wp:group -->";
+};
+$bahn = do_blocks( $team_grid( array(
+	$bahn_card( 'Uschi Bischer', '1. Mannschaft / Schwimmschule', $imgs[0] ),
+	$bahn_card( 'Heike Grosse', 'Masters' ),
+	$bahn_card( 'Dein Platz 👉', 'Wir suchen Trainer und Betreuer für unsere Mannschaften. Wenn du dir vorstellen kannst, uns zu unterstützen, schreib uns eine Mail an info@sgnl.de 💪', 0, 'info@sgnl.de' ),
+) ) );
+t_has( $bahn, 'sgnl-team--bahn', 'Team-Karten werden zu Bahnkarten' );
+t_eq( substr_count( $bahn, 'sgnl-tile ' ) + substr_count( $bahn, 'sgnl-tile"' ), 3, 'Jede Karte ist eine Bahnkarte' );
+t_has( $bahn, '<span class="sgnl-tag">1. Mannschaft</span> <span class="sgnl-tag">Schwimmschule</span>', '„1. Mannschaft / Schwimmschule“ wird zu zwei Schildern' );
+t_ok( (bool) preg_match( '#sgnl-tile__img--initialen[^>]*>HG</figure>\s*<h3[^>]*>Heike Grosse#u', $bahn ), 'Ohne Foto: Initialen statt leerer Fläche' );
+t_has( $bahn, 'sgnl-tile--cta', '„Dein Platz“ wird zum breiten Aufruf' );
+t_has( $bahn, 'Wir suchen Trainer und Betreuer', '… Text des Aufrufs bleibt unverändert' );
+t_has( $bahn, '💪', 'Emojis bleiben erhalten' );
+t_has( $bahn, 'wp-image-' . $imgs[0], 'Fotos bleiben erhalten' );
+t_eq( sgnl_team_tags( 'Jugendsprecher / IT' ), array( 'Jugendsprecher', 'IT' ), 'Aufgaben werden an „/“ geteilt' );
+t_eq( sgnl_team_tags( 'Stv. Vorsitzende' ), array( 'Stv. Vorsitzende' ), 'Einzelne Aufgabe bleibt ein Schild' );
+t_eq( sgnl_team_initials( 'Sandra Roos-Greulich' ), 'SG', 'Initialen: Vor- und letzter Nachname' );
+wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Trainerteam', 'post_name' => 'trainerteam-test', 'post_parent' => $ueber, 'post_content' => $team_grid( array(
+	$bahn_card( 'Petra Bahn', '1. Mannschaft / Schwimmschule', $imgs[0] ),
+	$bahn_card( 'Klaus Bahn', '2. Mannschaft', $imgs[2] ),
+	$bahn_card( 'Mira Bahn', '3. Mannschaft / 4. Mannschaft', $imgs[1] ),
+	$bahn_card( 'Lena Bahn', 'Masters' ),
+	$bahn_card( 'Dein Platz 👉', 'Wir suchen Trainer und Betreuer für unsere Mannschaften. Schreib uns eine Mail an info@sgnl.de 💪', 0, 'info@sgnl.de' ),
+) ) ) );
+$urls[] = '/ueber-uns/trainerteam-test/';
+
 /* =========================================================================
  * Trainingszeiten
  * ====================================================================== */
@@ -463,6 +500,8 @@ t_has( $pb, 'Erika Muster', 'Block zeigt die Personen der Gruppe' );
 t_has( $pb, 'Kassenwartin', '… mit Aufgabe' );
 t_has( $pb, 'mailto:', '… und E-Mail-Knopf' );
 t_has( $pb, 'sgnl-team', '… im Aussehen der Team-Karten' );
+t_has( $pb, 'sgnl-team--bahn', '… als Bahnkarten' );
+t_has( $pb, '<span class="sgnl-tag">Kassenwartin</span>', '… Aufgabe als Schild' );
 $pt = sgnl_people_render( array( 'group' => $gt->slug ) );
 t_has( $pt, 'Christel Mörstedt', 'Trainerteam zeigt automatisch die Trainer' );
 t_not( $pt, 'Erika Muster', '… aber nicht den Vorstand' );
