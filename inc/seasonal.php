@@ -98,7 +98,7 @@ function sgnl_season_page() {
 	?>
 	<div class="wrap">
 		<h1><?php esc_html_e( 'Weihnachten & Silvester', 'sgnl-core' ); ?></h1>
-		<p><?php esc_html_e( 'In der Weihnachtszeit schneit es auf der Website und auf der Startseite fliegt der Weihnachtsmann mit einem Banner „Frohe Weihnachten!“ vorbei. An Silvester läuft ein Countdown, um Mitternacht und in den ersten Januartagen gibt es „Happy New Year“ mit Feuerwerk.', 'sgnl-core' ); ?></p>
+		<p><?php esc_html_e( 'In der Weihnachtszeit schneit es auf der Website und auf der Startseite fliegt einmal pro Besuch der Weihnachtsmann mit einem Banner „Frohe Weihnachten!“ vorbei. An Silvester läuft ein Countdown, um Mitternacht und in den ersten Januartagen gibt es „Happy New Year“ mit Feuerwerk.', 'sgnl-core' ); ?></p>
 		<p><?php esc_html_e( 'Besucher können die Effekte unten links ausschalten. Wer auf seinem Gerät „Bewegung reduzieren“ eingestellt hat, sieht keine Animationen.', 'sgnl-core' ); ?></p>
 		<form method="post" action="options.php">
 			<?php settings_fields( 'sgnl_season' ); ?>

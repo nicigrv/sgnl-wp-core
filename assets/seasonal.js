@@ -216,7 +216,7 @@
 				var p = (ts - t0) / dur;
 				if (p >= 1) {
 					if (box.parentNode) { box.parentNode.removeChild(box); }
-					timer = window.setTimeout(fly, 40000);
+					ss('sgnl-santa-flown', '1'); // nur einmal pro Besuch
 					return;
 				}
 				var x = -w + p * (vw + w);
@@ -437,7 +437,7 @@
 			document.body.classList.add('sgnl-xmas');
 			var snow = reduce ? null : Snow();
 			if (snow) { snow.start(); parts.push(snow); }
-			if (front && !reduce) {
+			if (front && !reduce && !ss('sgnl-santa-flown')) {
 				var santa = Santa(snow);
 				santa.start(2500);
 				parts.push(santa);

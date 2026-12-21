@@ -445,7 +445,8 @@ function sgnl_people_render( $a = array() ) {
 		$h .= '</div>';
 	}
 	$h .= '</div>';
-	return ( function_exists( 'sgnl_team_tiles' ) ? sgnl_team_tiles( $h ) : $h ) . sgnl_people_css();
+	$hint = ( 'training' === $group->art || ! empty( $group->auto ) ) ? 'trainer' : 'vorstand';
+	return ( function_exists( 'sgnl_team_tiles' ) ? sgnl_team_tiles( $h, $hint ) : $h ) . sgnl_people_css();
 }
 
 /** Initialen, wenn kein Foto da ist */

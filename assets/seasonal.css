@@ -1,11 +1,11 @@
 /* SG Neptun – Weihnachten & Silvester */
 
 /* ---------- Schnee ---------- */
-.sgnl-snow { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
+.sgnl-snow { position: fixed; inset: 0; pointer-events: none; z-index: 90; } /* hinter Kopfzeile und Menü (z-index 100) */
 
 /* Schneedecke auf der Kopfzeile */
 body.sgnl-xmas .site-header::after {
-	content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 13px; pointer-events: none;
+	content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 13px; pointer-events: none; z-index: -1; /* unter dem aufgeklappten Menü */
 	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 13'%3E%3Cpath d='M0 0h120v4c-5 0-7 7-13 7s-7-5-12-5-8 8-15 8-8-7-13-7-9 6-16 6-7-7-13-7-9 7-16 7S5 4 0 4z' fill='white'/%3E%3C/svg%3E") repeat-x 0 0 / 120px 13px;
 	filter: drop-shadow(0 2px 1.5px rgba(11, 42, 91, .14));
 }

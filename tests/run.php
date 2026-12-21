@@ -366,12 +366,28 @@ $bahn_card = function ( $name, $rolle, $img = 0, $mail = '' ) {
 	}
 	return $h . "</div>\n<!-- /wp:group -->";
 };
+update_option( 'sgnl_team_style', 'bahn' );
 $bahn = do_blocks( $team_grid( array(
 	$bahn_card( 'Uschi Bischer', '1. Mannschaft / Schwimmschule', $imgs[0] ),
 	$bahn_card( 'Heike Grosse', 'Masters' ),
 	$bahn_card( 'Dein Platz 👉', 'Wir suchen Trainer und Betreuer für unsere Mannschaften. Wenn du dir vorstellen kannst, uns zu unterstützen, schreib uns eine Mail an info@sgnl.de 💪', 0, 'info@sgnl.de' ),
 ) ) );
 t_has( $bahn, 'sgnl-team--bahn', 'Team-Karten werden zu Bahnkarten' );
+update_option( 'sgnl_team_style', 'start' );
+$start = do_blocks( $team_grid( array(
+	$bahn_card( 'Paula Vorne', 'Vorsitzende', $imgs[0], 'vorne@example.org' ),
+	$bahn_card( 'Jana Jung', 'Jugendsprecherin / IT', $imgs[2] ),
+	$bahn_card( 'Tim Trainer', '1. Mannschaft / Schwimmschule' ),
+) ) );
+t_has( $start, 'sgnl-team--start', 'Standard-Darstellung: Startblock' );
+t_has( $start, 'sgnl-tile--vorstand', 'Startblock: Band „Vorstand“' );
+t_has( $start, 'sgnl-tile--jugend', '… „Jugend“ an der Aufgabe erkannt' );
+t_has( $start, 'sgnl-tile--trainer', '… „Trainerteam“ an der Gruppe (Mannschaft/Schwimmschule) erkannt' );
+t_has( $start, '<span class="sgnl-tile__band">Vorstand</span>', 'Band mit Beschriftung' );
+t_ok( (bool) preg_match( '#sgnl-tile__img--initialen[^>]*>TT</figure>#', $start ), 'Startblock: Initialen ohne Foto' );
+update_option( 'sgnl_team_style', 'classic' );
+t_not( do_blocks( $team_grid( array( $bahn_card( 'Klassisch Test', 'Kasse', $imgs[0] ) ) ) ), 'sgnl-tile', 'Klassisch: Karten bleiben wie im Theme' );
+update_option( 'sgnl_team_style', 'bahn' );
 t_eq( substr_count( $bahn, 'sgnl-tile ' ) + substr_count( $bahn, 'sgnl-tile"' ), 3, 'Jede Karte ist eine Bahnkarte' );
 t_has( $bahn, '<span class="sgnl-tag">1. Mannschaft</span> <span class="sgnl-tag">Schwimmschule</span>', '„1. Mannschaft / Schwimmschule“ wird zu zwei Schildern' );
 t_ok( (bool) preg_match( '#sgnl-tile__img--initialen[^>]*>HG</figure>\s*<h3[^>]*>Heike Grosse#u', $bahn ), 'Ohne Foto: Initialen statt leerer Fläche' );
@@ -390,6 +406,7 @@ wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_
 	$bahn_card( 'Dein Platz 👉', 'Wir suchen Trainer und Betreuer für unsere Mannschaften. Schreib uns eine Mail an info@sgnl.de 💪', 0, 'info@sgnl.de' ),
 ) ) ) );
 $urls[] = '/ueber-uns/trainerteam-test/';
+update_option( 'sgnl_team_style', 'bahn' ); // für die folgenden Prüfungen; Seiten im Browser-Test: Startblock (siehe Ende)
 
 /* =========================================================================
  * Trainingszeiten
@@ -500,7 +517,7 @@ t_has( $pb, 'Erika Muster', 'Block zeigt die Personen der Gruppe' );
 t_has( $pb, 'Kassenwartin', '… mit Aufgabe' );
 t_has( $pb, 'mailto:', '… und E-Mail-Knopf' );
 t_has( $pb, 'sgnl-team', '… im Aussehen der Team-Karten' );
-t_has( $pb, 'sgnl-team--bahn', '… als Bahnkarten' );
+t_has( $pb, 'sgnl-team--bahn', '… in der gewählten Darstellung' );
 t_has( $pb, '<span class="sgnl-tag">Kassenwartin</span>', '… Aufgabe als Schild' );
 $pt = sgnl_people_render( array( 'group' => $gt->slug ) );
 t_has( $pt, 'Christel Mörstedt', 'Trainerteam zeigt automatisch die Trainer' );
@@ -1390,6 +1407,7 @@ if ( function_exists( 'sgnl_img_defer' ) ) {
 /* =========================================================================
  * Ergebnis
  * ====================================================================== */
+update_option( 'sgnl_team_style', 'start' );
 $urls = array_merge( array( '/', '/terminplan/', '/archiv/archiv-' . $y2 . '/', '/wp-json/sgnl/v1/live', '/?sgnl-terminplan=pdf' ), $urls );
 file_put_contents( __DIR__ . '/ci/urls.txt', implode( "\n", $urls ) . "\n" );
 $ids = array( $tp_page, $archiv_page, $root->ID, $yp->ID, $dlp->ID, $db->ID, $post_with_link, $tp_id, $anns[1]->ID, $kd_page, $teams ); // Mannschaften muss am Ende stehen (e2e)

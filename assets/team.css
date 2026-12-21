@@ -1,88 +1,143 @@
-/* SG Neptun – Team-Kacheln „Bahnkarte“ (überschreibt die Karten aus dem Theme) */
-.sgnl-team.sgnl-team--bahn {
-	--tile-gap: 16px;
+/* SG Neptun – Team-Karten (überschreibt die Karten aus dem Theme)
+ * .sgnl-team--tiles   gemeinsam (Initialen, Aufruf, Schilder)
+ * .sgnl-team--start   „Startblock“: Farbband je Bereich, rundes Foto ragt ins Band
+ * .sgnl-team--bahn    „Bahnkarte“: quer, Foto links, Bahnleine oben
+ */
+
+/* ======================= gemeinsam ======================= */
+.sgnl-team.sgnl-team--tiles {
+	--tile-gap: 18px;
 	display: flex !important; flex-wrap: wrap; align-items: stretch;
 	gap: var(--tile-gap) !important;
 	/* mittig (Standard) bzw. linksbündig (is-team-left) kommt weiter aus dem Theme */
 }
-.sgnl-team.sgnl-team--bahn > .sgnl-tile {
+.sgnl-team--tiles > .sgnl-tile {
 	position: relative; overflow: hidden;
-	display: grid !important;
-	grid-template-columns: 92px minmax(0, 1fr);
-	grid-template-rows: 1fr auto auto auto auto 1fr;
-	column-gap: 16px;
-	align-items: center;
-	text-align: left;
-	margin: 0 !important;
-	padding: 20px 18px 16px !important;
-	flex: 0 1 calc((100% - 2 * var(--tile-gap)) / 3); min-width: min(100%, 17rem); max-width: 100%;
+	margin: 0 !important; max-width: 100%;
 	background: #fff;
 	border: 1px solid var(--line, #DCE6F0);
 	border-radius: var(--radius, 18px);
 	box-shadow: var(--shadow, 0 1px 2px rgba(7, 29, 64, .06), 0 8px 24px rgba(7, 29, 64, .06));
 	transition: transform .2s ease, box-shadow .2s ease;
 }
-.sgnl-team.sgnl-team--bahn > .sgnl-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift, 0 2px 4px rgba(7, 29, 64, .06), 0 18px 40px rgba(7, 29, 64, .12)); }
-/* Bahnleine oben */
+.sgnl-team--tiles > .sgnl-tile:not(.sgnl-tile--cta):hover { transform: translateY(-3px); box-shadow: var(--shadow-lift, 0 2px 4px rgba(7, 29, 64, .06), 0 18px 40px rgba(7, 29, 64, .12)); }
+.sgnl-team--tiles > .sgnl-tile > .sgnl-tile__img { margin: 0 !important; overflow: hidden; background: var(--water, #EEF5FA); }
+.sgnl-team--tiles .sgnl-tile__img img { max-width: none; object-fit: cover; object-position: center 22%; box-shadow: none !important; display: block; }
+.sgnl-team--tiles > .sgnl-tile > .sgnl-tile__img--initialen {
+	display: flex; align-items: center; justify-content: center;
+	background: var(--navy, #0B2A5B); color: #fff;
+	font-family: var(--font-wide, "Lexend Exa", Lexend, sans-serif); font-weight: 600; letter-spacing: .04em;
+}
+.sgnl-team--tiles .sgnl-person__initialen { width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--navy, #0B2A5B) !important; color: #fff !important; }
+.sgnl-team--tiles .sgnl-tile__name { margin: 0 !important; color: var(--navy, #0B2A5B); line-height: 1.25; overflow-wrap: anywhere; }
+.sgnl-team--tiles .sgnl-tile__tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.sgnl-team--tiles .sgnl-tag { display: inline-block; line-height: 1.35; }
+
+/* Aufruf („Dein Platz“) über die ganze Breite */
+.sgnl-team.sgnl-team--tiles > .sgnl-tile--cta {
+	flex: 1 1 100%;
+	display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .5rem 1.5rem;
+	padding: 22px 24px 18px !important; text-align: left;
+	background: var(--navy, #0B2A5B); border-color: var(--navy, #0B2A5B); color: #fff;
+}
+.sgnl-team--tiles > .sgnl-tile--cta > * { margin: 0 !important; }
+.sgnl-team--tiles > .sgnl-tile--cta h3 { color: #fff !important; font-size: 1.15rem !important; flex: 0 0 auto; }
+.sgnl-team--tiles > .sgnl-tile--cta p { flex: 1 1 20rem; color: rgba(255, 255, 255, .85) !important; }
+.sgnl-team--tiles > .sgnl-tile--cta .wp-block-buttons { padding: 0 !important; flex: 0 0 auto; }
+.sgnl-team--tiles > .sgnl-tile--cta .wp-block-button__link { background: #fff !important; color: var(--navy, #0B2A5B) !important; }
+
+/* ======================= Startblock ======================= */
+.sgnl-team.sgnl-team--start > .sgnl-tile:not(.sgnl-tile--cta) {
+	flex: 0 1 calc((100% - 3 * var(--tile-gap)) / 4); min-width: min(100%, 13rem);
+	display: flex !important; flex-direction: column; align-items: center; text-align: center;
+	padding: 0 16px 18px !important;
+}
+.sgnl-team--start .sgnl-tile__band {
+	align-self: stretch; margin: 0 -16px; height: 66px; padding-top: 11px;
+	font-size: .68rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .92);
+	background: var(--navy, #0B2A5B);
+}
+.sgnl-team--start .sgnl-tile--trainer .sgnl-tile__band { background: var(--primary, #1F44B8); }
+.sgnl-team--start .sgnl-tile--jugend .sgnl-tile__band { background: var(--lane-red, #D7263D); }
+.sgnl-team--start > .sgnl-tile > .sgnl-tile__img {
+	width: 100px !important; height: 100px; flex: none;
+	margin: -38px auto 12px !important;
+	border-radius: 50%;
+	box-shadow: 0 0 0 4px #fff, 0 4px 14px rgba(7, 29, 64, .18);
+}
+.sgnl-team--start .sgnl-tile__img img { width: 100px !important; height: 100px !important; border-radius: 50% !important; }
+.sgnl-team--start > .sgnl-tile > .sgnl-tile__img--initialen { font-size: 1.7rem; }
+.sgnl-team--start .sgnl-tile__name { font-size: 1.04rem !important; }
+.sgnl-team--start .sgnl-tile > p { margin: .3rem 0 0 !important; font-size: .88rem; line-height: 1.45; color: var(--muted, #5B6B83); }
+.sgnl-team--start .sgnl-tile__tags { justify-content: center; gap: 0 .35em; }
+.sgnl-team--start .sgnl-tag { color: var(--muted, #5B6B83); font-size: .88rem; }
+.sgnl-team--start .sgnl-tag + .sgnl-tag::before { content: "· "; }
+.sgnl-team--start .sgnl-tile__actions, .sgnl-team--start .sgnl-tile__link { margin-top: auto !important; }
+.sgnl-team--start .sgnl-tile__actions { padding-top: .9rem !important; justify-content: center !important; }
+.sgnl-team--start .sgnl-tile__actions .wp-block-button__link,
+.sgnl-team--start .sgnl-tile__link {
+	display: inline-flex; align-items: center; gap: .4em;
+	font-size: .8rem !important; font-weight: 600; line-height: 1.2;
+	padding: .42em 1em !important; border-radius: 999px !important;
+	background: #fff !important; color: var(--primary, #1F44B8) !important;
+	border: 1.5px solid var(--line, #DCE6F0) !important; text-decoration: none !important;
+}
+.sgnl-team--start .sgnl-tile__actions .wp-block-button__link:hover,
+.sgnl-team--start .sgnl-tile__link:hover { border-color: var(--primary, #1F44B8) !important; }
+.sgnl-team--start .sgnl-tile__link { margin-top: auto; position: relative; top: .9rem; margin-bottom: .9rem; }
+.sgnl-team--start .sgnl-tile__link::before {
+	content: ""; width: 1em; height: 1em; background: currentColor;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ======================= Bahnkarte ======================= */
+.sgnl-team.sgnl-team--bahn { --tile-gap: 16px; }
+.sgnl-team.sgnl-team--bahn > .sgnl-tile:not(.sgnl-tile--cta) {
+	flex: 0 1 calc((100% - 2 * var(--tile-gap)) / 3); min-width: min(100%, 17rem);
+	display: grid !important;
+	grid-template-columns: 92px minmax(0, 1fr);
+	grid-template-rows: 1fr auto auto auto auto 1fr;
+	column-gap: 16px; align-items: center; text-align: left;
+	padding: 20px 18px 16px !important;
+}
 .sgnl-team.sgnl-team--bahn > .sgnl-tile::before {
 	content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
 	background: var(--lane, linear-gradient(90deg, #D7263D 0 20%, #1F44B8 20% 30%, #8FC9EC 30% 40%, #1F44B8 40% 50%, #8FC9EC 50% 60%, #1F44B8 60% 70%, #8FC9EC 70% 80%, #D7263D 80% 100%));
 	-webkit-mask: var(--lane-mask, repeating-linear-gradient(90deg, #000 0 8.2%, transparent 8.2% 10%));
 	mask: var(--lane-mask, repeating-linear-gradient(90deg, #000 0 8.2%, transparent 8.2% 10%));
 }
-.sgnl-team--bahn > .sgnl-tile > * { grid-column: 2; margin: 0 !important; min-width: 0; }
-.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img {
-	grid-column: 1; grid-row: 1 / -1; align-self: center;
-	width: 92px !important; height: 92px; margin: 0 !important;
-	border-radius: 16px; overflow: hidden; background: var(--water, #EEF5FA);
-}
-.sgnl-team--bahn .sgnl-tile__img img {
-	width: 92px !important; height: 92px !important; max-width: none;
-	object-fit: cover; object-position: center 22%;
-	border-radius: 16px !important; box-shadow: none !important; display: block;
-}
-.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img--initialen {
-	display: flex; align-items: center; justify-content: center;
-	background: var(--navy, #0B2A5B); color: #fff;
-	font-family: var(--font-wide, "Lexend Exa", Lexend, sans-serif); font-size: 1.6rem; font-weight: 600; letter-spacing: .04em;
-}
-.sgnl-team--bahn .sgnl-tile__name { grid-row: 2; font-size: 1.06rem !important; line-height: 1.25; color: var(--navy, #0B2A5B); overflow-wrap: anywhere; }
+.sgnl-team--bahn > .sgnl-tile:not(.sgnl-tile--cta) > * { grid-column: 2; margin: 0 !important; min-width: 0; }
+.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img { grid-column: 1 !important; grid-row: 1 / -1; width: 92px !important; height: 92px; border-radius: 16px; }
+.sgnl-team--bahn .sgnl-tile__img img { width: 92px !important; height: 92px !important; border-radius: 16px !important; }
+.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img--initialen { font-size: 1.6rem; }
+.sgnl-team--bahn .sgnl-tile__name { grid-row: 2; font-size: 1.06rem !important; }
 .sgnl-team--bahn .sgnl-tile > p { grid-row: 3; margin-top: .4rem !important; font-size: .9rem; line-height: 1.45; color: var(--muted, #5B6B83); }
-.sgnl-team--bahn .sgnl-tile__tags { display: flex; flex-wrap: wrap; gap: 5px; }
-.sgnl-team--bahn .sgnl-tag {
-	display: inline-block; padding: .22em .7em; border-radius: 999px;
-	background: var(--water, #EEF5FA); color: var(--navy, #0B2A5B);
-	font-size: .78rem; font-weight: 500; line-height: 1.35; white-space: nowrap;
-}
 .sgnl-team--bahn .sgnl-tile > p.sgnl-person__tel { grid-row: 4; margin-top: .25rem !important; font-size: .85rem; }
-.sgnl-team--bahn .sgnl-person__initialen { width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--navy, #0B2A5B) !important; color: #fff !important; font-size: 1.6rem !important; }
+.sgnl-team--bahn .sgnl-tag { padding: .22em .7em; border-radius: 999px; background: var(--water, #EEF5FA); color: var(--navy, #0B2A5B); font-size: .78rem; font-weight: 500; white-space: nowrap; }
 .sgnl-team--bahn .sgnl-tile__actions { grid-row: 5; align-self: start; justify-content: flex-start !important; margin-top: .6rem !important; padding-top: 0 !important; }
 .sgnl-team--bahn .sgnl-tile__actions .wp-block-button__link { font-size: .8rem !important; padding: .32em .9em !important; }
 
-/* Aufruf („Dein Platz“) über die ganze Breite */
-.sgnl-team.sgnl-team--bahn > .sgnl-tile--cta {
-	flex-basis: 100%;
-	display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .5rem 1.5rem;
-	padding: 22px 24px 18px !important; text-align: left;
-	background: var(--navy, #0B2A5B); border-color: var(--navy, #0B2A5B); color: #fff;
-}
-.sgnl-team--bahn > .sgnl-tile--cta > * { grid-column: auto; }
-.sgnl-team--bahn > .sgnl-tile--cta h3 { color: #fff !important; font-size: 1.15rem !important; flex: 0 0 auto; }
-.sgnl-team--bahn > .sgnl-tile--cta p { flex: 1 1 20rem; color: rgba(255, 255, 255, .85) !important; margin: 0 !important; }
-.sgnl-team--bahn > .sgnl-tile--cta .wp-block-buttons { margin: 0 !important; padding: 0 !important; flex: 0 0 auto; }
-.sgnl-team--bahn > .sgnl-tile--cta .wp-block-button__link { background: #fff !important; color: var(--navy, #0B2A5B) !important; }
-
+/* ======================= Größen ======================= */
 @media (max-width: 1100px) {
-	.sgnl-team.sgnl-team--bahn > .sgnl-tile { flex-basis: calc((100% - var(--tile-gap)) / 2); }
+	.sgnl-team.sgnl-team--start > .sgnl-tile:not(.sgnl-tile--cta) { flex-basis: calc((100% - 2 * var(--tile-gap)) / 3); }
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile:not(.sgnl-tile--cta) { flex-basis: calc((100% - var(--tile-gap)) / 2); }
+}
+@media (max-width: 760px) {
+	.sgnl-team.sgnl-team--tiles { --tile-gap: 12px; }
+	.sgnl-team.sgnl-team--start > .sgnl-tile:not(.sgnl-tile--cta) { flex-basis: calc((100% - var(--tile-gap)) / 2); min-width: 0; padding: 0 10px 14px !important; }
+	.sgnl-team--start .sgnl-tile__band { margin: 0 -10px; height: 52px; padding-top: 8px; font-size: .6rem; letter-spacing: .1em; }
+	.sgnl-team--start > .sgnl-tile > .sgnl-tile__img, .sgnl-team--start .sgnl-tile__img img { width: 80px !important; height: 80px !important; }
+	.sgnl-team--start > .sgnl-tile > .sgnl-tile__img { margin-top: -30px !important; margin-bottom: 10px !important; }
+	.sgnl-team--start .sgnl-tile__name { font-size: .95rem !important; }
+	.sgnl-team--start .sgnl-tag, .sgnl-team--start .sgnl-tile > p { font-size: .8rem; }
 }
 @media (max-width: 640px) {
-	.sgnl-team.sgnl-team--bahn { --tile-gap: 12px; }
-	.sgnl-team.sgnl-team--bahn > .sgnl-tile { flex-basis: 100%; grid-template-columns: 76px minmax(0, 1fr); column-gap: 14px; padding: 16px 14px 13px !important; }
+	.sgnl-team.sgnl-team--bahn > .sgnl-tile:not(.sgnl-tile--cta) { flex-basis: 100%; grid-template-columns: 76px minmax(0, 1fr); column-gap: 14px; padding: 16px 14px 13px !important; }
 	.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img, .sgnl-team--bahn .sgnl-tile__img img { width: 76px !important; height: 76px !important; }
-	.sgnl-team--bahn > .sgnl-tile > .sgnl-tile__img--initialen { font-size: 1.35rem; }
-	.sgnl-team.sgnl-team--bahn > .sgnl-tile--cta { padding: 18px 16px !important; }
+	.sgnl-team.sgnl-team--tiles > .sgnl-tile--cta { padding: 18px 16px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-	.sgnl-team.sgnl-team--bahn > .sgnl-tile { transition: none; }
-	.sgnl-team.sgnl-team--bahn > .sgnl-tile:hover { transform: none; }
+	.sgnl-team--tiles > .sgnl-tile { transition: none; }
+	.sgnl-team--tiles > .sgnl-tile:hover { transform: none !important; }
 }
