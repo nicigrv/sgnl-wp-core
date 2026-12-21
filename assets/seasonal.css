@@ -23,9 +23,9 @@ body.sgnl-xmas .site-header::after {
 @keyframes sgnl-gallop { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 @keyframes sgnl-flag { from { transform: skewY(-2.5deg); } to { transform: skewY(2.5deg); } }
 
-/* ---------- Schalter (unten rechts) ---------- */
+/* ---------- Schalter (unten links – rechts sitzt der Chat) ---------- */
 .sgnl-season-toggle {
-	position: fixed; right: 14px; bottom: 14px; z-index: 1001;
+	position: fixed; left: 14px; bottom: 14px; z-index: 1001;
 	width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
 	display: grid; place-items: center; font-size: 18px; line-height: 1;
 	background: #fff; color: var(--navy, #0B2A5B); border: 1px solid var(--line, #DCE6F0);

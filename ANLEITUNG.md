@@ -268,6 +268,6 @@ Design → **Weihnachten & Silvester**. Standard ist „Automatisch“:
 - 31. Dezember: Leiste „Guten Rutsch! Noch hh:mm:ss bis …“; die letzten 10 Sekunden groß, um Mitternacht Feuerwerk
   mit „Happy New Year“.
 - 1.–6. Januar: Leiste „Happy New Year …!“ (anklicken = Feuerwerk); auf der Startseite einmal pro Besuch Feuerwerk.
-Besucher können die Effekte unten rechts ausschalten. Bei „Bewegung reduzieren“ im Betriebssystem gibt es keine
+Besucher können die Effekte unten links ausschalten. Bei „Bewegung reduzieren“ im Betriebssystem gibt es keine
 Animationen. Zum Ausprobieren gibt es „Immer Weihnachten“ bzw. „Immer Happy New Year“ – danach zurück auf
 „Automatisch“ stellen.
