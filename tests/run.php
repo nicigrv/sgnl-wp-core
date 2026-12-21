@@ -1227,7 +1227,8 @@ $gn = $gj['message'] ?? array();
 t_eq( $gn['from']['emailAddress'] ?? '', array( 'address' => 'no-reply@sgnl.example', 'name' => 'SG Neptun Lampertheim' ), 'Absender ist überall die zentrale Adresse' );
 t_eq( array( $gn['toRecipients'][0]['emailAddress'] ?? '', $gn['toRecipients'][1]['emailAddress']['address'] ?? '' ), array( array( 'address' => 'erika@example.org', 'name' => 'Erika' ), 'max@example.org' ), 'Alle Empfänger' );
 t_eq( array( $gn['ccRecipients'][0]['emailAddress']['address'] ?? '', $gn['bccRecipients'][0]['emailAddress']['address'] ?? '', $gn['replyTo'][0]['emailAddress']['address'] ?? '' ), array( 'cc@example.org', 'bcc@example.org', 'team@example.org' ), 'Cc, Bcc und Antwortadresse' );
-t_eq( array( $gn['subject'] ?? '', $gn['body'] ?? '' ), array( 'Grüße aus dem Bad', array( 'contentType' => 'Text', 'content' => "Hallo\nWelt" ) ), 'Betreff und Text mit Umlauten' );
+t_eq( array( $gn['subject'] ?? '', $gn['body']['contentType'] ?? '' ), array( 'Grüße aus dem Bad', 'HTML' ), 'Betreff mit Umlauten, Textmail wird zu HTML' );
+t_ok( false !== strpos( $gn['body']['content'] ?? '', '>Grüße aus dem Bad</h1>' ) && false !== strpos( $gn['body']['content'] ?? '', "Hallo<br />\nWelt" ), '… im Vereinsdesign mit Titel und Text' );
 t_eq( array( $gn['attachments'][0]['name'] ?? '', base64_decode( $gn['attachments'][0]['contentBytes'] ?? '' ) ), array( 'sgnl-anhang.txt', 'Anhang-Inhalt' ), 'Anhang' );
 t_eq( $gn['internetMessageHeaders'] ?? '', array( array( 'name' => 'X-Test', 'value' => 'ja' ) ), 'Eigene X-Kopfzeile' );
 t_eq( $gj['saveToSentItems'] ?? '', false, 'Standard: keine Kopie in „Gesendete Elemente“' );
@@ -1236,7 +1237,7 @@ $gm_calls = array();
 wp_mail( 'erika@example.org', 'Zwei', '<p>Hallo</p>', array( 'Content-Type: text/html; charset=UTF-8', 'From: Besucher <besucher@fremd.example>' ) );
 $gn = json_decode( $gm_calls[0][2] ?? '', true )['message'] ?? array();
 t_eq( count( $gm_calls ), 1, 'Zugriffstoken wird wiederverwendet' );
-t_eq( $gn['body']['contentType'] ?? '', 'HTML', 'HTML-Mail' );
+t_eq( $gn['body'] ?? '', array( 'contentType' => 'HTML', 'content' => '<p>Hallo</p>' ), 'Fertige HTML-Mail bleibt unverändert' );
 t_eq( array( $gn['from']['emailAddress']['address'] ?? '', $gn['replyTo'][0]['emailAddress']['address'] ?? '' ), array( 'no-reply@sgnl.example', 'besucher@fremd.example' ), 'Fremder Absender wird zur Antwortadresse' );
 t_ok( empty( $gn['ccRecipients'] ) && empty( $gn['attachments'] ), 'Nichts aus der vorigen Mail übrig' );
 
@@ -1244,6 +1245,36 @@ $gm_calls = array();
 wp_mail( 'erika@example.org', 'Teile', "--abc\r\nContent-Type: text/plain\r\n\r\nx\r\n--abc--", array( 'Content-Type: multipart/alternative; boundary="abc"', 'Bcc: bcc@example.org' ) );
 $gmime = (string) base64_decode( $gm_calls[0][2] ?? '' );
 t_ok( 'text/plain' === ( $gm_calls[0][3]['Content-Type'] ?? '' ) && false !== strpos( $gmime, 'To: erika@example.org' ) && false !== strpos( $gmime, 'Bcc: bcc@example.org' ) && false !== strpos( $gmime, 'no-reply@sgnl.example' ), 'Mehrteilige Mail geht unverändert als MIME raus' );
+
+// Vereinsdesign
+$gm_txt = sgnl_mail_text_html( "Link:\r\n<https://sgnl.de/wp-login.php?action=rp&key=abc&login=x>\r\n\r\nSiehe https://sgnl.de/termine. <script>alert(1)</script>" );
+t_ok( false !== strpos( $gm_txt, 'href="https://sgnl.de/wp-login.php?action=rp&#038;key=abc&#038;login=x"' ) && false === strpos( $gm_txt, '&lt;https' ), 'Link zum Zurücksetzen des Passworts bleibt vollständig' );
+t_ok( false !== strpos( $gm_txt, 'href="https://sgnl.de/termine"' ) && false === strpos( $gm_txt, '<script' ), 'Satzzeichen gehört nicht zum Link, HTML wird maskiert' );
+$gm_calls = array();
+$GLOBALS['t_mails'] = array();
+add_filter( 'sgnl_kd_code', $gm_code = function () {
+	return '654321';
+} );
+$gm_kd = sgnl_kd_start( sgnl_kd_validate( array_merge( $kd_ok, array( 'nachricht' => '' ) ) )['data'], '198.51.100.77' );
+sgnl_kd_verify( $gm_kd['token'], '654321' );
+remove_filter( 'sgnl_kd_code', $gm_code );
+$gm_all = array();
+foreach ( $gm_calls as $c ) {
+	if ( 'send' === $c[0] ) {
+		$gm_all[] = json_decode( $c[2], true )['message'];
+	}
+}
+t_eq( count( $gm_all ), 3, 'Datenänderung: Code, Verein und Bestätigung gehen über den zentralen Versand' );
+t_has( $gm_all[0]['body']['content'] ?? '', '>654321</td>', 'Code-Mail: Code groß im Kasten' );
+t_ok( false !== strpos( $gm_all[1]['body']['content'] ?? '', 'Biedensandstraße 12</td>' ) && false !== strpos( $gm_all[1]['body']['content'] ?? '', 'Meldung im Dashboard öffnen' ) && 'application/pdf' === ( $gm_all[1]['attachments'][0]['contentType'] ?? '' ), 'Mail an den Verein: Tabelle, Knopf und PDF' );
+t_has( $gm_all[1]['body']['content'] ?? '', 'Bitte vor dem Eintragen prüfen', '… Warnung steht oben' );
+t_ok( 'HTML' === ( $gm_all[2]['body']['contentType'] ?? '' ) && false !== strpos( $gm_all[2]['body']['content'], 'Biedensandstraße 12</td>' ) && false === strpos( $gm_all[2]['body']['content'], 'Hinterlegte E-Mail' ), 'Bestätigung: Tabelle, aber ohne internes Prüfergebnis' );
+foreach ( $gm_all as $i => $m ) {
+	file_put_contents( __DIR__ . '/ci/mail-' . $i . '.html', $m['body']['content'] );
+}
+foreach ( get_posts( array( 'post_type' => 'sgnl_kontakt', 'post_status' => 'any', 'numberposts' => 1, 'orderby' => 'ID', 'order' => 'DESC' ) ) as $gp ) {
+	wp_delete_post( $gp->ID, true );
+}
 
 // Fehler
 $gm_calls = array();

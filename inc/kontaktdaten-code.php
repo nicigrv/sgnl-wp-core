@@ -135,7 +135,8 @@ function sgnl_kd_send_code( $token, array $p ) {
 	$p['gesendet'] = time();
 	++$p['mails'];
 	sgnl_kd_pending_set( $token, $p );
-	$to = $p['data']['kontakt_email'];
+	$to  = $p['data']['kontakt_email'];
+	$bis = $p['bis'];
 	sgnl_kd_rate_add( 'mail', $to );
 
 	$club = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
@@ -146,7 +147,14 @@ function sgnl_kd_send_code( $token, array $p ) {
 		. sprintf( /* translators: %s: Uhrzeit */ __( 'Bitte gib ihn auf der Website ein, solange die Seite noch offen ist (gültig bis %s Uhr). Erst danach wird die Änderung weitergegeben.', 'sgnl-core' ), wp_date( 'H:i', $p['bis'] ) ) . "\n\n"
 		. __( 'Du hast nichts eingetragen? Dann kannst du diese E-Mail ignorieren – ohne den Code passiert nichts. Gib den Code bitte an niemanden weiter.', 'sgnl-core' ) . "\n\n"
 		. __( 'Sportliche Grüße', 'sgnl-core' ) . "\n" . $club . "\n";
-	return (bool) wp_mail( $to, sprintf( /* translators: %s: Verein */ __( 'Dein Bestätigungscode – %s', 'sgnl-core' ), $club ), $body );
+	$p    = '<p style="margin:0 0 16px;">%s</p>';
+	$html = sprintf( $p, esc_html__( 'Hallo,', 'sgnl-core' ) )
+		. sprintf( $p, esc_html( sprintf( /* translators: %s: Verein */ __( 'mit dieser E-Mail-Adresse wurde auf der Website der %s eine Änderung von Mitgliedsdaten eingetragen. Dein Bestätigungscode lautet:', 'sgnl-core' ), $club ) ) )
+		. '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;"><tr><td align="center" bgcolor="#EEF5FA" style="background:#EEF5FA;border:1px solid #DCE6F0;border-radius:14px;padding:20px 12px;font-size:34px;line-height:1.2;font-weight:700;letter-spacing:8px;color:#0B2A5B;">' . esc_html( $code ) . '</td></tr></table>'
+		. sprintf( $p, esc_html( sprintf( /* translators: %s: Uhrzeit */ __( 'Bitte gib ihn auf der Website ein, solange die Seite noch offen ist (gültig bis %s Uhr). Erst danach wird die Änderung weitergegeben.', 'sgnl-core' ), wp_date( 'H:i', $bis ) ) ) )
+		. sgnl_mail_box( esc_html__( 'Du hast nichts eingetragen? Dann kannst du diese E-Mail ignorieren – ohne den Code passiert nichts. Gib den Code bitte an niemanden weiter.', 'sgnl-core' ) )
+		. sprintf( $p, esc_html__( 'Sportliche Grüße', 'sgnl-core' ) . '<br>' . esc_html( $club ) );
+	return sgnl_mail_design( $to, sprintf( /* translators: %s: Verein */ __( 'Dein Bestätigungscode – %s', 'sgnl-core' ), $club ), __( 'Dein Bestätigungscode', 'sgnl-core' ), $html, $body );
 }
 
 /**
@@ -307,8 +315,19 @@ function sgnl_kd_notify_stored( $id ) {
 		. __( 'Du bekommst diese E-Mail, weil deine Adresse bei uns für dieses Mitglied hinterlegt ist. Aus Datenschutzgründen stehen die neuen Angaben nicht in dieser E-Mail.', 'sgnl-core' ) . "\n\n"
 		. __( 'Ist das in Ordnung, musst du nichts tun. Weißt du nichts von der Änderung, antworte bitte möglichst bald auf diese E-Mail.', 'sgnl-core' ) . "\n\n"
 		. __( 'Sportliche Grüße', 'sgnl-core' ) . "\n" . $club . "\n";
+	$abs  = '<p style="margin:0 0 16px;">%s</p>';
+	$html = sprintf( $abs, esc_html__( 'Hallo,', 'sgnl-core' ) )
+		. sprintf( $abs, esc_html( sprintf( /* translators: %s: Verein */ __( 'auf der Website der %s wurde eine Änderung von Mitgliedsdaten eingetragen und bestätigt:', 'sgnl-core' ), $club ) ) )
+		. sgnl_mail_table( '', array(
+			array( __( 'Mitglied', 'sgnl-core' ), $name ),
+			array( __( 'Geändert', 'sgnl-core' ), sgnl_kd_bereiche_text( $d ) ),
+			array( __( 'Eingetragen am', 'sgnl-core' ), wp_date( 'd.m.Y, H:i', (int) $pr['zeit'] ) . ' Uhr' ),
+		) )
+		. sprintf( $abs, esc_html__( 'Du bekommst diese E-Mail, weil deine Adresse bei uns für dieses Mitglied hinterlegt ist. Aus Datenschutzgründen stehen die neuen Angaben nicht in dieser E-Mail.', 'sgnl-core' ) )
+		. sgnl_mail_box( esc_html__( 'Ist das in Ordnung, musst du nichts tun. Weißt du nichts von der Änderung, antworte bitte möglichst bald auf diese E-Mail.', 'sgnl-core' ), 'warning' )
+		. sprintf( $abs, esc_html__( 'Sportliche Grüße', 'sgnl-core' ) . '<br>' . esc_html( $club ) );
 	foreach ( $to as $m ) {
-		$ok = wp_mail( $m, sprintf( /* translators: %s: Verein */ __( 'Änderung deiner Mitgliedsdaten bei der %s', 'sgnl-core' ), $club ), $body, $reply ? array( 'Reply-To: ' . $reply[0] ) : array() );
+		$ok = sgnl_mail_design( $m, sprintf( /* translators: %s: Verein */ __( 'Änderung deiner Mitgliedsdaten bei der %s', 'sgnl-core' ), $club ), __( 'Änderung deiner Mitgliedsdaten', 'sgnl-core' ), $html, $body, $reply ? array( 'Reply-To: ' . $reply[0] ) : array() );
 		$pr[ $ok ? 'an' : 'fehler' ][] = sgnl_kd_mask( $m );
 	}
 	update_post_meta( $id, '_sgnl_kd_pruefung', $pr );

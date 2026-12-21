@@ -302,6 +302,8 @@ werden automatisch neu dargestellt – die Seiten müssen nicht umgebaut werden.
 
 - Gilt für **alle** Mails der Website: WordPress (Passwörter, Benachrichtigungen), Contact Form 7, Datenänderungen und
   Chat (ab sgnl-chat 1.2.0). Absender ist immer die eingestellte Adresse; die Antwortadresse bestimmt das Formular.
+- **Vereinsdesign (ab 1.23.0):** Alle Mails haben denselben Rahmen wie die des Anmeldeportals (Logo, Titel, Bahnleine). Auch
+  reine Textmails von WordPress oder Contact Form 7 bekommen ihn automatisch; fertige HTML-Mails bleiben unverändert.
 - Die App in Entra braucht die Anwendungsberechtigung **Mail.Send** mit Administratorzustimmung.
 - Der Schlüssel wird verschlüsselt gespeichert. Alternativ in der `wp-config.php`: `define( 'SGNL_MAIL_SECRET', '…' );`
 - Klappt Microsoft 365 nicht (z. B. Schlüssel abgelaufen), geht die Mail über den Webserver raus (abschaltbar) und im

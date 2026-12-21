@@ -833,6 +833,20 @@ function sgnl_kd_recipients() {
 }
 
 /**
+ * Angaben als Tabellen für HTML-Mails.
+ *
+ * @param array $d Daten.
+ * @return string
+ */
+function sgnl_kd_html( array $d ) {
+	$out = '';
+	foreach ( sgnl_kd_sections( $d ) as $sec ) {
+		$out .= sgnl_mail_table( $sec['title'], $sec['rows'] );
+	}
+	return $out;
+}
+
+/**
  * Nach der Bestätigung per Code: Hinweis an die hinterlegte Adresse, Formular an den Verein,
  * Bestätigung an die angegebene Adresse.
  *
@@ -848,8 +862,11 @@ function sgnl_kd_notify( $id ) {
 
 	// Zuerst die hinterlegte Adresse, damit das Ergebnis im Formular an den Verein steht.
 	sgnl_kd_notify_stored( $id );
+	$pr_rows  = sgnl_kd_pruefung_rows( $id );
+	$pr_html  = $pr_rows ? sgnl_mail_table( __( 'Prüfung', 'sgnl-core' ), $pr_rows ) : '';
+	$abs      = '<p style="margin:0 0 16px;">%s</p>';
 	$pruefung = '';
-	foreach ( sgnl_kd_pruefung_rows( $id ) as $r ) {
+	foreach ( $pr_rows as $r ) {
 		$pruefung .= $r[0] . ': ' . $r[1] . "\n";
 	}
 
@@ -861,13 +878,19 @@ function sgnl_kd_notify( $id ) {
 			$headers[] = 'Reply-To: ' . str_replace( array( "\r", "\n", ',', '<', '>', '"' ), '', $wer ) . ' <' . $d['kontakt_email'] . '>';
 		}
 		$files = array();
+		$html  = sprintf( $abs, esc_html( sprintf( /* translators: %s: Name */ __( 'Über das Formular „Kontaktdaten ändern“ auf der Website ist eine neue Meldung eingegangen (%s).', 'sgnl-core' ), $name ) ) );
+		// Warnungen (Mitglied nicht gefunden, nicht geprüft …) gleich oben zeigen.
+		if ( false !== strpos( $pruefung, 'ACHTUNG' ) ) {
+			$html .= sgnl_mail_box( '<strong>' . esc_html__( 'Bitte vor dem Eintragen prüfen', 'sgnl-core' ) . '</strong><br>' . esc_html( end( $pr_rows )[1] ), 'warning' );
+		}
 		if ( 'voll' === $s['mail_inhalt'] ) {
 			$body = sprintf( /* translators: %s: Name */ __( 'Über das Formular „Kontaktdaten ändern“ auf der Website ist eine neue Meldung eingegangen (%s).', 'sgnl-core' ), $name ) . "\n"
 				. sgnl_kd_text( $d )
 				. ( $pruefung ? "\nPRÜFUNG\n" . $pruefung : '' )
 				. "\n" . __( 'Die vollständigen Angaben stehen im angehängten PDF und im Dashboard:', 'sgnl-core' ) . "\n" . $link . "\n";
-			$pdf  = sgnl_kd_pdf( $id );
-			$dir  = trailingslashit( get_temp_dir() ) . 'sgnl-kd-' . wp_generate_password( 12, false );
+			$html .= sgnl_kd_html( $d ) . $pr_html . sprintf( $abs, esc_html__( 'Das ausgefüllte Formular hängt als PDF an.', 'sgnl-core' ) );
+			$pdf   = sgnl_kd_pdf( $id );
+			$dir   = trailingslashit( get_temp_dir() ) . 'sgnl-kd-' . wp_generate_password( 12, false );
 			if ( wp_mkdir_p( $dir ) ) {
 				$file = $dir . '/' . sgnl_kd_pdf_name( $id );
 				if ( false !== file_put_contents( $file, $pdf ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -875,12 +898,14 @@ function sgnl_kd_notify( $id ) {
 				}
 			}
 		} else {
-			$body = sprintf( /* translators: %s: Name */ __( 'Über das Formular „Kontaktdaten ändern“ auf der Website ist eine neue Meldung eingegangen (%s).', 'sgnl-core' ), $name ) . "\n\n"
+			$html .= sgnl_mail_table( '', array( array( __( 'Geändert', 'sgnl-core' ), sgnl_kd_bereiche_text( $d ) ) ) ) . $pr_html;
+			$body  = sprintf( /* translators: %s: Name */ __( 'Über das Formular „Kontaktdaten ändern“ auf der Website ist eine neue Meldung eingegangen (%s).', 'sgnl-core' ), $name ) . "\n\n"
 				. __( 'Geändert:', 'sgnl-core' ) . ' ' . sgnl_kd_bereiche_text( $d ) . "\n"
 				. $pruefung . "\n"
 				. __( 'Die Angaben stehen im Dashboard:', 'sgnl-core' ) . "\n" . $link . "\n";
 		}
-		wp_mail( $to, $subject, $body, $headers, $files );
+		$html .= sgnl_mail_button( __( 'Meldung im Dashboard öffnen', 'sgnl-core' ), $link );
+		sgnl_mail_design( $to, $subject, sprintf( /* translators: %s: Name */ __( 'Datenänderung: %s', 'sgnl-core' ), $name ), $html, $body, $headers, $files );
 		foreach ( $files as $f ) {
 			wp_delete_file( $f );
 			@rmdir( dirname( $f ) ); // phpcs:ignore
@@ -898,7 +923,13 @@ function sgnl_kd_notify( $id ) {
 		if ( $to ) {
 			$headers[] = 'Reply-To: ' . $to[0];
 		}
-		wp_mail( $d['kontakt_email'], sprintf( /* translators: %s: Verein */ __( 'Deine Datenänderung bei der %s', 'sgnl-core' ), $club ), $body, $headers );
+		$html = sprintf( $abs, esc_html__( 'Hallo,', 'sgnl-core' ) )
+			. sprintf( $abs, esc_html( sprintf( /* translators: %s: Verein */ __( 'vielen Dank – du hast deine Änderung der Mitgliedsdaten bei der %s bestätigt. Wir tragen sie so bald wie möglich ein.', 'sgnl-core' ), $club ) ) )
+			. sprintf( $abs, '<strong>' . esc_html__( 'Das hast du uns gemeldet:', 'sgnl-core' ) . '</strong>' )
+			. sgnl_kd_html( $d )
+			. sgnl_mail_box( esc_html__( 'Stimmt etwas nicht? Dann antworte einfach auf diese E-Mail.', 'sgnl-core' ) )
+			. sprintf( $abs, esc_html__( 'Sportliche Grüße', 'sgnl-core' ) . '<br>' . esc_html( $club ) );
+		sgnl_mail_design( $d['kontakt_email'], sprintf( /* translators: %s: Verein */ __( 'Deine Datenänderung bei der %s', 'sgnl-core' ), $club ), __( 'Deine Änderung ist bestätigt', 'sgnl-core' ), $html, $body, $headers );
 	}
 }
 
