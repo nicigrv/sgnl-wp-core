@@ -272,8 +272,8 @@ Mediathek (außer Bildern/Videos) öffnet auf der ganzen Website in einem neuen 
 
 ## Weihnachten & Silvester (ab Version 1.17.0)
 Design → **Weihnachten & Silvester**. Standard ist „Automatisch“:
-- 1.–30. Dezember: Schneefall und Schneedecke auf der Kopfzeile; auf der Startseite fliegt einmal pro Besuch der
-  Weihnachtsmann mit Rentieren und Banner „Frohe Weihnachten!“ vorbei.
+- 1.–30. Dezember: Schneefall und Schneedecke auf der Kopfzeile; auf der Startseite rodelt einmal pro Besuch der
+  Weihnachtsmann mit Rentieren und Banner „Frohe Weihnachten!“ auf der Welle unter dem Kopfbild entlang (ab 1.22.0).
 - 31. Dezember: Leiste „Guten Rutsch! Noch hh:mm:ss bis …“; die letzten 10 Sekunden groß, um Mitternacht Feuerwerk
   mit „Happy New Year“.
 - 1.–6. Januar: Leiste „Happy New Year …!“ (anklicken = Feuerwerk); auf der Startseite einmal pro Besuch Feuerwerk.

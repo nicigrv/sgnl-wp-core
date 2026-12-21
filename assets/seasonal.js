@@ -148,6 +148,11 @@
 		return {
 			start: function () { cv.mount(); fill(); window.addEventListener('resize', onResize); frame(); },
 			stop: function () { window.cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); cv.unmount(); sparks = []; },
+			spray: function (x, y, f) {
+				for (var k = 0; k < 2; k++) {
+					sparks.push({ x: x + rnd(-3, 3), y: y + rnd(-2, 1), vx: rnd(-1.6, -0.3) * f, vy: rnd(-1.3, -0.2) * f, r: rnd(1.2, 2.8), life: rnd(0.6, 1), c: Math.random() < 0.8 ? '#FFFFFF' : '#CFE6F6' });
+				}
+			},
 			spark: function (x, y) {
 				for (var k = 0; k < 2; k++) {
 					sparks.push({ x: x + rnd(-6, 6), y: y + rnd(-3, 3), vx: rnd(-0.9, -0.2), vy: rnd(-0.4, 0.4), r: rnd(1.2, 2.6), life: 1, c: Math.random() < 0.6 ? '#FFD166' : '#FFFFFF' });
@@ -156,7 +161,7 @@
 		};
 	}
 
-	// Eigene Zeichnung: Banner, Schlitten mit Weihnachtsmann, zwei Rentiere (fliegt nach rechts)
+	// Eigene Zeichnung in Teilen: Banner, Schlitten mit Weihnachtsmann, zwei Rentiere (nach rechts)
 	function reindeer(x) {
 		return '<g transform="translate(' + x + ' 0)">'
 			+ '<g class="legs b"><path d="M24 66 L16 80 M32 68 L26 83" stroke="#6E4520" stroke-width="4" stroke-linecap="round"/></g>'
@@ -173,11 +178,9 @@
 			+ '<circle cx="66" cy="55" r="2.4" fill="#FFD166"/>'
 			+ '</g>';
 	}
-	var SANTA_SVG = '<svg viewBox="0 0 560 110" xmlns="http://www.w3.org/2000/svg" role="presentation">'
-		// Banner
-		+ '<g class="banner"><path d="M4 32 Q46 25 88 32 T172 32 L172 64 Q130 71 88 64 T4 64 Z" fill="#fff" stroke="#0B2A5B" stroke-width="2"/>'
-		+ '<text x="88" y="53" text-anchor="middle" font-family="Lexend, system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#0B2A5B">Frohe Weihnachten!</text></g>'
-		+ '<path d="M172 36 L212 57 M172 60 L212 62" stroke="#8A6A3A" stroke-width="1.6"/>'
+	var BANNER = '<g class="banner"><path d="M4 32 Q46 25 88 32 T172 32 L172 64 Q130 71 88 64 T4 64 Z" fill="#fff" stroke="#0B2A5B" stroke-width="2"/>'
+		+ '<text x="88" y="53" text-anchor="middle" font-family="Lexend, system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#0B2A5B">Frohe Weihnachten!</text></g>';
+	var SLEIGH = ''
 		// Geschenke + Sack
 		+ '<path d="M219 54 Q213 30 233 22 Q253 30 249 54 Z" fill="#7A4E2D"/>'
 		+ '<path d="M226 27 Q233 31 241 27" stroke="#D2AE74" stroke-width="2.5" fill="none"/>'
@@ -195,11 +198,142 @@
 		+ '<path d="M211 50 Q211 83 248 83 L300 83 Q318 83 323 63 L324 55 L301 60 L240 60 Q232 48 211 50 Z" fill="#D7263D"/>'
 		+ '<path d="M214 56 Q218 77 248 78 L300 78" stroke="#FFD166" stroke-width="2" fill="none" opacity=".8"/>'
 		+ '<path d="M232 83 L232 93 M292 83 L292 93" stroke="#E3B341" stroke-width="3"/>'
-		+ '<path d="M204 93 L312 93 Q333 93 335 78" stroke="#E3B341" stroke-width="3.4" stroke-linecap="round" fill="none"/>'
-		// Zügel
+		+ '<path d="M204 93 L312 93 Q333 93 335 78" stroke="#E3B341" stroke-width="3.4" stroke-linecap="round" fill="none"/>';
+	var SANTA_SVG = '<svg viewBox="0 0 560 110" xmlns="http://www.w3.org/2000/svg" role="presentation">'
+		+ BANNER + '<path d="M172 36 L212 57 M172 60 L212 62" stroke="#8A6A3A" stroke-width="1.6"/>'
+		+ SLEIGH
 		+ '<path d="M313 45 Q355 50 394 61 M313 45 Q405 46 484 59" stroke="#8A6A3A" stroke-width="1.6" fill="none"/>'
 		+ reindeer(352) + reindeer(442)
 		+ '</svg>';
+
+	/**
+	 * Obere Kante der Welle unter dem Kopfbild, gemessen an der echten Kurve.
+	 * Liefert y(x) in Pixeln, bezogen auf die linke obere Ecke der Welle.
+	 */
+	function waveEdge(wave) {
+		var path = wave.querySelector('path'), vb = wave.viewBox && wave.viewBox.baseVal;
+		if (!path || !vb || !vb.width || !path.getPointAtLength) { return null; }
+		var len = path.getTotalLength(), pts = [], i, q;
+		for (i = 0; i <= 600; i++) {
+			q = path.getPointAtLength(len * i / 600);
+			if (pts.length && q.x <= pts[pts.length - 1].x) { break; } // ab hier läuft die Kontur unten zurück
+			pts.push({ x: q.x, y: q.y });
+		}
+		if (pts.length < 10) { return null; }
+		var self = { w: 0, h: 0 };
+		self.size = function () { self.w = wave.clientWidth || wave.getBoundingClientRect().width; self.h = wave.clientHeight || wave.getBoundingClientRect().height; };
+		self.y = function (px) {
+			var x = px / self.w * vb.width, a = 0, b = pts.length - 1, m;
+			if (x <= pts[0].x) { return pts[0].y / vb.height * self.h; }
+			if (x >= pts[b].x) { return pts[b].y / vb.height * self.h; }
+			while (b - a > 1) { m = (a + b) >> 1; if (pts[m].x <= x) { a = m; } else { b = m; } }
+			return (pts[a].y + (pts[b].y - pts[a].y) * (x - pts[a].x) / (pts[b].x - pts[a].x)) / vb.height * self.h;
+		};
+		self.size();
+		return self;
+	}
+
+	/** Der Weihnachtsmann rodelt auf der Welle entlang (einmal pro Besuch, sobald sie zu sehen ist). */
+	function SantaRide(snow, wave, edge) {
+		var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+		var raf = 0, timer = 0, live = false, seen = false, io = null;
+		svg.setAttribute('class', 'sgnl-ride');
+		svg.setAttribute('aria-hidden', 'true');
+		svg.innerHTML = '<path class="ropes" stroke="#8A6A3A" fill="none"/><g>' + BANNER + '</g><g>' + SLEIGH + '</g><g>' + reindeer(0) + '</g><g>' + reindeer(0) + '</g><path class="ropes" stroke="#8A6A3A" fill="none"/>';
+		var ropes = svg.querySelectorAll('.ropes'), g = [svg.children[1], svg.children[2], svg.children[3], svg.children[4]];
+		// Auflagepunkte in der Zeichnung: hinten/vorn, Bodenlinie, Abstand vom Schlittenanfang
+		var P = [
+			{ a: 4, b: 172, base: 100, off: -200 },   // Banner (schwebt über der Welle)
+			{ a: 210, b: 322, base: 94.5, off: 6 },   // Schlitten
+			{ a: 20, b: 64, base: 82, off: 168 },     // Rentier hinten
+			{ a: 20, b: 64, base: 82, off: 258 }      // Rentier vorn
+		];
+		function place() { // genau über die Welle legen
+			edge.size();
+			svg.style.width = edge.w + 'px';
+			svg.style.height = edge.h + 'px';
+			var r = wave.getBoundingClientRect(), o = (svg.offsetParent || wave.parentNode).getBoundingClientRect();
+			svg.style.left = (r.left - o.left) + 'px';
+			svg.style.top = (r.top - o.top) + 'px';
+		}
+		function ride() {
+			if (!live) { return; }
+			wave.parentNode.insertBefore(svg, wave.nextSibling);
+			place();
+			window.addEventListener('resize', place);
+			var s = 0, x = 0, v = 0, last = 0, base = 0;
+			function start() {
+				s = Math.max(0.5, Math.min(1, edge.w / 1300)); // auf dem Handy kleiner
+				base = Math.max(95, Math.min(210, edge.w * 0.13)); // Grundtempo in Pixel je Sekunde
+				v = base;
+				x = -360 * s;
+			}
+			function pt(m, px, py) { return { x: m.x + (px * m.c - py * m.s) * s, y: m.y + (px * m.s + py * m.c) * s }; }
+			function step(ts) {
+				if (!live) { return; }
+				if (!s) { start(); }
+				var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0, i, q, xa, xb, ya, yb, w, m = [];
+				last = ts;
+				// Hangabtrieb: bergab schneller, bergauf langsamer
+				xa = x + 6 * s; xb = xa + 112 * s;
+				var slope = (edge.y(xb) - edge.y(xa)) / (xb - xa);
+				v += (base * Math.max(0.55, Math.min(2.1, 1 + slope * 6)) - v) * Math.min(1, dt * 1.6);
+				x += v * dt;
+				if (x - 200 * s > edge.w) { finish(); return; }
+				for (i = 0; i < 4; i++) {
+					q = P[i];
+					xa = x + q.off * s; xb = xa + (q.b - q.a) * s;
+					ya = edge.y(xa); yb = edge.y(xb);
+					w = Math.atan2(yb - ya, xb - xa);
+					// Kufen bzw. Hufe liegen auf: auch in der Mitte nie in der Welle versinken
+					var lift = Math.min(0, edge.y((xa + xb) / 2) - (ya + yb) / 2);
+					var hop = i > 1 ? -Math.abs(Math.sin(ts * 0.0075 + i * 1.3)) * 3 * s : 0;
+					m[i] = { c: Math.cos(w), s: Math.sin(w) };
+					m[i].x = xa - (q.a * m[i].c - q.base * m[i].s) * s;
+					m[i].y = ya + lift + hop - (q.a * m[i].s + q.base * m[i].c) * s;
+					g[i].setAttribute('transform', 'matrix(' + [m[i].c * s, m[i].s * s, -m[i].s * s, m[i].c * s, m[i].x, m[i].y].map(function (n) { return n.toFixed(4); }).join(' ') + ')');
+				}
+				// Seile verbinden die Teile
+				var b1 = pt(m[0], 172, 36), b2 = pt(m[0], 172, 60), s1 = pt(m[1], 213, 57), s2 = pt(m[1], 215, 63);
+				var hand = pt(m[1], 313, 45), d1 = pt(m[2], 42, 61), d2 = pt(m[3], 42, 59);
+				function l(a, b) { return 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + 'L' + b.x.toFixed(1) + ' ' + b.y.toFixed(1); }
+				function hang(a, b) { return 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + 'Q' + ((a.x + b.x) / 2).toFixed(1) + ' ' + ((a.y + b.y) / 2 + 5 * s).toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1); }
+				ropes[0].setAttribute('d', l(b1, s1) + l(b2, s2));
+				ropes[1].setAttribute('d', hang(hand, d1) + hang(hand, d2));
+				ropes[0].setAttribute('stroke-width', 1.6 * s);
+				ropes[1].setAttribute('stroke-width', 1.6 * s);
+				if (snow) { // Schnee stiebt hinter den Kufen auf
+					var r = wave.getBoundingClientRect(), k = pt(m[1], 208, 93);
+					if (r.bottom > 0 && r.top < window.innerHeight && k.x > 0 && k.x < edge.w) { snow.spray(r.left + k.x, r.top + k.y, v / base); }
+				}
+				raf = window.requestAnimationFrame(step);
+			}
+			raf = window.requestAnimationFrame(step);
+		}
+		function clear() {
+			window.removeEventListener('resize', place);
+			if (svg.parentNode) { svg.parentNode.removeChild(svg); }
+		}
+		function finish() { clear(); ss('sgnl-santa-flown', '1'); } // nur einmal pro Besuch
+		return {
+			start: function (delay) {
+				live = true;
+				function go() { if (!seen) { seen = true; timer = window.setTimeout(ride, delay || 1200); } }
+				if (!window.IntersectionObserver) { go(); return; }
+				io = new window.IntersectionObserver(function (e) {
+					if (e[e.length - 1].isIntersecting) { io.disconnect(); go(); }
+				}, { threshold: 0.4 });
+				io.observe(wave);
+			},
+			stop: function () {
+				live = false;
+				if (io) { io.disconnect(); }
+				window.clearTimeout(timer);
+				window.cancelAnimationFrame(raf);
+				clear();
+			}
+		};
+	}
 
 	function Santa(snow) {
 		var box = el('div', 'sgnl-santa', SANTA_SVG), raf = 0, timer = 0, live = false;
@@ -438,8 +572,9 @@
 			var snow = reduce ? null : Snow();
 			if (snow) { snow.start(); parts.push(snow); }
 			if (front && !reduce && !ss('sgnl-santa-flown')) {
-				var santa = Santa(snow);
-				santa.start(2500);
+				var wave = document.querySelector('.hero-wave'), edge = wave ? waveEdge(wave) : null;
+				var santa = edge ? SantaRide(snow, wave, edge) : Santa(snow); // ohne Welle fliegt er wie bisher
+				santa.start(edge ? 1200 : 2500);
 				parts.push(santa);
 			}
 		} else if (season === 'eve') {

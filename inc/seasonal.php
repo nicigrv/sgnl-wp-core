@@ -3,8 +3,8 @@
  * Weihnachten & Silvester auf der Website.
  *
  * - Weihnachtszeit (1.–30. Dezember): Schneefall, Schneedecke auf der Kopfzeile und auf
- *   der Startseite ein Weihnachtsmann mit Rentieren, der ein Banner „Frohe Weihnachten!“
- *   über die Seite zieht.
+ *   der Startseite ein Weihnachtsmann mit Rentieren und Banner „Frohe Weihnachten!“, der auf
+ *   der Welle unter dem Kopfbild entlangrodelt.
  * - Silvester (31. Dezember): Countdown bis Mitternacht, um 0 Uhr Feuerwerk.
  * - Neujahr (1.–6. Januar): „Happy New Year“ mit Feuerwerk (Startseite, einmal pro Besuch).
  *
@@ -98,7 +98,7 @@ function sgnl_season_page() {
 	?>
 	<div class="wrap">
 		<h1><?php esc_html_e( 'Weihnachten & Silvester', 'sgnl-core' ); ?></h1>
-		<p><?php esc_html_e( 'In der Weihnachtszeit schneit es auf der Website und auf der Startseite fliegt einmal pro Besuch der Weihnachtsmann mit einem Banner „Frohe Weihnachten!“ vorbei. An Silvester läuft ein Countdown, um Mitternacht und in den ersten Januartagen gibt es „Happy New Year“ mit Feuerwerk.', 'sgnl-core' ); ?></p>
+		<p><?php esc_html_e( 'In der Weihnachtszeit schneit es auf der Website und auf der Startseite rodelt einmal pro Besuch der Weihnachtsmann mit einem Banner „Frohe Weihnachten!“ auf der Welle unter dem Kopfbild entlang. An Silvester läuft ein Countdown, um Mitternacht und in den ersten Januartagen gibt es „Happy New Year“ mit Feuerwerk.', 'sgnl-core' ); ?></p>
 		<p><?php esc_html_e( 'Besucher können die Effekte unten links ausschalten. Wer auf seinem Gerät „Bewegung reduzieren“ eingestellt hat, sieht keine Animationen.', 'sgnl-core' ); ?></p>
 		<form method="post" action="options.php">
 			<?php settings_fields( 'sgnl_season' ); ?>

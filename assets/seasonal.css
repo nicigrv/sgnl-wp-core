@@ -23,6 +23,12 @@ body.sgnl-xmas .site-header::after {
 @keyframes sgnl-gallop { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 @keyframes sgnl-flag { from { transform: skewY(-2.5deg); } to { transform: skewY(2.5deg); } }
 
+/* Auf der Welle unter dem Kopfbild */
+.sgnl-ride { position: absolute; z-index: 4; overflow: visible; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(7, 29, 64, .22)); }
+.sgnl-ride .legs { transform-box: fill-box; transform-origin: 50% 0; animation: sgnl-gallop .42s ease-in-out infinite alternate; }
+.sgnl-ride .legs.b { animation-delay: -.21s; }
+.sgnl-ride .banner { transform-box: fill-box; transform-origin: 100% 50%; animation: sgnl-flag 1.1s ease-in-out infinite alternate; }
+
 /* ---------- Schalter (unten links – rechts sitzt der Chat) ---------- */
 .sgnl-season-toggle {
 	position: fixed; left: 14px; bottom: 14px; z-index: 1001;
@@ -91,4 +97,4 @@ body.sgnl-xmas .site-header::after {
 	.sgnl-ny__year, .sgnl-ny__count.is-tick, .sgnl-ny__text.is-pop > * { animation: none; }
 	.sgnl-ny-pill, .sgnl-ny { transition: none; }
 }
-@media print { .sgnl-snow, .sgnl-santa, .sgnl-season-toggle, .sgnl-ny-pill, .sgnl-ny { display: none !important; } }
+@media print { .sgnl-snow, .sgnl-santa, .sgnl-ride, .sgnl-season-toggle, .sgnl-ny-pill, .sgnl-ny { display: none !important; } }
