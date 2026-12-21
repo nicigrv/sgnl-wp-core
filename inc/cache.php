@@ -354,7 +354,7 @@ function sgnl_cache_option_matters( $option ) {
 		return false;
 	}
 	// Interne Zustände des Plugins ändern nichts an der Website
-	return ! preg_match( '/^sgnl_(log_|mf_|cache_|kd_|migration|db_|people_backup|insta$|.*_caps$|.*_imported$|.*_version$|.*_setup$|.*_lock$|.*_notice$)/', $option );
+	return ! preg_match( '/^sgnl_(log_|mf_|cache_|kd_|mail$|mail_|migration|db_|people_backup|insta$|.*_caps$|.*_imported$|.*_version$|.*_setup$|.*_lock$|.*_notice$)/', $option );
 }
 add_action( 'updated_option', function ( $option ) {
 	if ( sgnl_cache_option_matters( $option ) ) {

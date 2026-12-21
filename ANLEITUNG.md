@@ -294,3 +294,16 @@ werden automatisch neu dargestellt – die Seiten müssen nicht umgebaut werden.
   löschen – dann erscheinen automatisch die Initialen.
 - Karte ohne Foto, aber mit Knopf (z. B. „Dein Platz“) → breiter Aufruf in Vereinsblau
 - „mittig“ bzw. „linksbündig“ (Klasse `is-team-left`) gilt weiter.
+
+## E-Mail-Versand über Microsoft 365 (ab Version 1.21.0)
+1. **Einstellungen → E-Mail-Versand** öffnen. Sind im Chat schon Zugangsdaten hinterlegt: „Zugangsdaten aus dem Chat
+   übernehmen“. Sonst Absenderadresse, Verzeichnis-ID, Anwendungs-ID und geheimen Clientschlüssel eintragen.
+2. „Speichern und Anmeldung prüfen“, danach eine **Test-Mail** schicken.
+
+- Gilt für **alle** Mails der Website: WordPress (Passwörter, Benachrichtigungen), Contact Form 7, Datenänderungen und
+  Chat (ab sgnl-chat 1.2.0). Absender ist immer die eingestellte Adresse; die Antwortadresse bestimmt das Formular.
+- Die App in Entra braucht die Anwendungsberechtigung **Mail.Send** mit Administratorzustimmung.
+- Der Schlüssel wird verschlüsselt gespeichert. Alternativ in der `wp-config.php`: `define( 'SGNL_MAIL_SECRET', '…' );`
+- Klappt Microsoft 365 nicht (z. B. Schlüssel abgelaufen), geht die Mail über den Webserver raus (abschaltbar) und im
+  Dashboard erscheint ein Hinweis mit dem Grund.
+- Anhänge zusammen höchstens etwa 3 MB (Grenze von Microsoft), größere gehen über den Webserver.

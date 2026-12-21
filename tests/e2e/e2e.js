@@ -317,6 +317,13 @@ const fail = (m) => { console.log('  FAIL ' + m); failed++; };
       (await page.locator('text=Das Formular steht auf der Seite').count()) ? ok('Datenänderungen → Einstellungen: Seite gefunden') : fail('Einstellungen: Seite nicht gefunden');
       await page.screenshot({ path: path.join(SHOTS, 'admin-datenaenderungen-einstellungen.png'), fullPage: true });
     }
+    // E-Mail-Versand
+    {
+      await page.goto(`${BASE}/wp-admin/options-general.php?page=sgnl-mail`, { waitUntil: 'networkidle' });
+      /Nicht eingerichtet/.test(await page.textContent('#sgnl-mail-status')) ? ok('E-Mail-Versand: Einstellungsseite') : fail('E-Mail-Versand: Status fehlt');
+      (await page.isDisabled('button[value="test"]')) ? ok('E-Mail-Versand: Test erst nach dem Einrichten') : fail('E-Mail-Versand: Test ohne Zugangsdaten möglich');
+      await page.screenshot({ path: path.join(SHOTS, 'admin-mail.png'), fullPage: true });
+    }
     // Mediathek-Ordner (Raster, Drag & Drop, Menü, Medienauswahl, Liste)
     {
       const mf = JSON.parse(fs.readFileSync(path.join(CI, 'mf.json'), 'utf8'));

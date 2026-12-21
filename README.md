@@ -6,6 +6,8 @@ Vereinsfunktionen für [sgnl.de](https://sgnl.de), gehört zum Theme
 - **Tabellen** im Dashboard (Editor, CSV-Import/-Export, Block „Tabelle“, `[sgnl_tabelle id="…"]`)
 - **Cookie-Banner** (externe iFrames und Chatwoot erst nach Zustimmung)
 - **Hinweise (Popup)** mit Zeitraum und Ort
+- **E-Mail-Versand** über Microsoft 365 (Graph): Zugangsdaten einmal unter Einstellungen → E-Mail-Versand, danach
+  gehen alle Mails der Website (`wp_mail`, auch Contact Form 7 und der Chat) von dieser einen Adresse raus
 - **Kontaktdaten ändern**: Formular für Mitglieder (Block „Kontaktdaten ändern“, `[sgnl_kontaktdaten]`),
   Bestätigung per E-Mail-Code, danach Meldung unter Dashboard → Datenänderungen mit PDF und Mail an die
   Mitgliederverwaltung, Hinweis an die in der Mitgliederdatenbank (Anmeldeportal) hinterlegte Adresse

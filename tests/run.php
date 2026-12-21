@@ -1193,6 +1193,113 @@ wp_mkdir_p( WPMU_PLUGIN_DIR );
 file_put_contents( WPMU_PLUGIN_DIR . '/sgnl-kd-test.php', "<?php\nadd_filter( 'sgnl_kd_code', function () { return '123456'; } );\nadd_filter( 'pre_wp_mail', '__return_true' );\n" );
 
 /* =========================================================================
+ * Zentraler E-Mail-Versand (Microsoft 365)
+ * ====================================================================== */
+t_section( 'E-Mail-Versand' );
+t_ok( ! sgnl_mail_ready(), 'Ohne Zugangsdaten: nicht aktiv' );
+$gm_calls = array();
+$gm_send  = array( 202, '' );
+$gm_http  = function ( $pre, $args, $url ) use ( &$gm_calls, &$gm_send ) {
+	$is_tok = false !== strpos( $url, 'login.microsoftonline.com' );
+	if ( ! $is_tok && false === strpos( $url, 'graph.microsoft.com' ) ) {
+		return $pre;
+	}
+	$gm_calls[] = array( $is_tok ? 'token' : 'send', $url, $args['body'], $args['headers'] );
+	$r = $is_tok ? array( 200, '{"access_token":"tok123","expires_in":3600}' ) : $gm_send;
+	return array( 'headers' => array(), 'body' => $r[1], 'response' => array( 'code' => $r[0], 'message' => '' ), 'cookies' => array(), 'filename' => null );
+};
+add_filter( 'pre_http_request', $gm_http, 5, 3 );
+sgnl_mail_save( array( 'tenant' => 'tenant-id', 'client' => 'client-id', 'secret' => 'sehr-geheim', 'absender' => 'no-reply@sgnl.example', 'name' => 'SG Neptun Lampertheim' ) );
+t_ok( sgnl_mail_ready(), 'Mit Zugangsdaten: aktiv' );
+t_not( serialize( get_option( 'sgnl_mail' ) ), 'sehr-geheim', 'Schlüssel steht nicht im Klartext in der Datenbank' );
+t_eq( sgnl_mail_secret(), 'sehr-geheim', '… und lässt sich wieder lesen' );
+sgnl_mail_save( array( 'tenant' => 'tenant-id', 'client' => 'client-id', 'secret' => '', 'absender' => 'no-reply@sgnl.example', 'name' => 'SG Neptun Lampertheim' ) );
+t_eq( sgnl_mail_secret(), 'sehr-geheim', 'Leeres Schlüsselfeld behält den gespeicherten' );
+
+$gm_file = trailingslashit( get_temp_dir() ) . 'sgnl-anhang.txt';
+file_put_contents( $gm_file, 'Anhang-Inhalt' );
+$ok = wp_mail( array( 'Erika <erika@example.org>', 'max@example.org' ), 'Grüße aus dem Bad', "Hallo\nWelt", array( 'From: WordPress <wordpress@127.0.0.1>', 'Cc: cc@example.org', 'Bcc: bcc@example.org', 'Reply-To: Team <team@example.org>', 'X-Test: ja' ), array( $gm_file ) );
+t_ok( true === $ok, 'wp_mail läuft über Microsoft 365' );
+t_has( $gm_calls[0][1] ?? '', '/tenant-id/oauth2/v2.0/token', 'Anmeldung im richtigen Mandanten' );
+t_has( $gm_calls[1][1] ?? '', '/users/no-reply%40sgnl.example/sendMail', 'Zentrales Absender-Postfach' );
+$gj = json_decode( $gm_calls[1][2] ?? '', true );
+$gn = $gj['message'] ?? array();
+t_eq( $gn['from']['emailAddress'] ?? '', array( 'address' => 'no-reply@sgnl.example', 'name' => 'SG Neptun Lampertheim' ), 'Absender ist überall die zentrale Adresse' );
+t_eq( array( $gn['toRecipients'][0]['emailAddress'] ?? '', $gn['toRecipients'][1]['emailAddress']['address'] ?? '' ), array( array( 'address' => 'erika@example.org', 'name' => 'Erika' ), 'max@example.org' ), 'Alle Empfänger' );
+t_eq( array( $gn['ccRecipients'][0]['emailAddress']['address'] ?? '', $gn['bccRecipients'][0]['emailAddress']['address'] ?? '', $gn['replyTo'][0]['emailAddress']['address'] ?? '' ), array( 'cc@example.org', 'bcc@example.org', 'team@example.org' ), 'Cc, Bcc und Antwortadresse' );
+t_eq( array( $gn['subject'] ?? '', $gn['body'] ?? '' ), array( 'Grüße aus dem Bad', array( 'contentType' => 'Text', 'content' => "Hallo\nWelt" ) ), 'Betreff und Text mit Umlauten' );
+t_eq( array( $gn['attachments'][0]['name'] ?? '', base64_decode( $gn['attachments'][0]['contentBytes'] ?? '' ) ), array( 'sgnl-anhang.txt', 'Anhang-Inhalt' ), 'Anhang' );
+t_eq( $gn['internetMessageHeaders'] ?? '', array( array( 'name' => 'X-Test', 'value' => 'ja' ) ), 'Eigene X-Kopfzeile' );
+t_eq( $gj['saveToSentItems'] ?? '', false, 'Standard: keine Kopie in „Gesendete Elemente“' );
+
+$gm_calls = array();
+wp_mail( 'erika@example.org', 'Zwei', '<p>Hallo</p>', array( 'Content-Type: text/html; charset=UTF-8', 'From: Besucher <besucher@fremd.example>' ) );
+$gn = json_decode( $gm_calls[0][2] ?? '', true )['message'] ?? array();
+t_eq( count( $gm_calls ), 1, 'Zugriffstoken wird wiederverwendet' );
+t_eq( $gn['body']['contentType'] ?? '', 'HTML', 'HTML-Mail' );
+t_eq( array( $gn['from']['emailAddress']['address'] ?? '', $gn['replyTo'][0]['emailAddress']['address'] ?? '' ), array( 'no-reply@sgnl.example', 'besucher@fremd.example' ), 'Fremder Absender wird zur Antwortadresse' );
+t_ok( empty( $gn['ccRecipients'] ) && empty( $gn['attachments'] ), 'Nichts aus der vorigen Mail übrig' );
+
+$gm_calls = array();
+wp_mail( 'erika@example.org', 'Teile', "--abc\r\nContent-Type: text/plain\r\n\r\nx\r\n--abc--", array( 'Content-Type: multipart/alternative; boundary="abc"', 'Bcc: bcc@example.org' ) );
+$gmime = (string) base64_decode( $gm_calls[0][2] ?? '' );
+t_ok( 'text/plain' === ( $gm_calls[0][3]['Content-Type'] ?? '' ) && false !== strpos( $gmime, 'To: erika@example.org' ) && false !== strpos( $gmime, 'Bcc: bcc@example.org' ) && false !== strpos( $gmime, 'no-reply@sgnl.example' ), 'Mehrteilige Mail geht unverändert als MIME raus' );
+
+// Fehler
+$gm_calls = array();
+$gm_send  = array( 403, '{"error":{"code":"ErrorAccessDenied","message":"Access is denied."}}' );
+t_ok( false === wp_mail( 'erika@example.org', 'Fehler', 'x' ), 'Ohne Ausweichweg: Fehler wird gemeldet' );
+t_has( get_option( 'sgnl_mail_status' )['text'] ?? '', 'Mail.Send', '… mit verständlichem Grund' );
+$gm_user = get_current_user_id();
+wp_set_current_user( 1 );
+ob_start();
+do_action( 'admin_notices' );
+t_has( ob_get_clean(), 'E-Mail-Versand über Microsoft 365 am', 'Hinweis im Dashboard' );
+t_has( sgnl_mail_test( 'erika@example.org' ), 'Mail.Send', 'Test-Mail zeigt den Grund' );
+$gm_calls = array();
+$gm_send  = array( 401, '{}' );
+wp_mail( 'erika@example.org', 'Token', 'x' );
+t_eq( array_column( $gm_calls, 0 ), array( 'token', 'send', 'token', 'send' ), 'Ungültiges Token: einmal neu anmelden, dann aufgeben' );
+t_has( sgnl_mail_error_text( 401, 'AADSTS7000222: expired' ), 'abgelaufen', 'Abgelaufener Schlüssel wird erkannt' );
+
+// Ausweichweg über den Webserver (hier ein Skript statt sendmail)
+$gm_out = trailingslashit( get_temp_dir() ) . 'sgnl-sendmail.out';
+$gm_bin = trailingslashit( get_temp_dir() ) . 'sgnl-sendmail.sh';
+file_put_contents( $gm_bin, "#!/bin/sh\ncat > $gm_out\n" );
+chmod( $gm_bin, 0755 );
+$gm_init = function ( $p ) use ( $gm_bin ) {
+	$p->isSendmail();
+	$p->Sendmail = $gm_bin;
+};
+add_action( 'phpmailer_init', $gm_init );
+sgnl_mail_save( array( 'tenant' => 'tenant-id', 'client' => 'client-id', 'absender' => 'no-reply@sgnl.example', 'name' => 'SG Neptun Lampertheim', 'ausweich' => '1' ) );
+$gm_send = array( 503, '' );
+t_ok( wp_mail( 'erika@example.org', 'Ausweich', '<b>HTML-Inhalt</b>', array( 'Content-Type: text/html' ) ), 'Microsoft 365 gestört: Mail geht über den Webserver raus' );
+$gm_raw = is_file( $gm_out ) ? (string) file_get_contents( $gm_out ) : '';
+t_ok( false !== strpos( $gm_raw, 'HTML-Inhalt' ) && false !== strpos( $gm_raw, 'From: SG Neptun Lampertheim <no-reply@sgnl.example>' ) && false !== strpos( $gm_raw, 'text/html' ), '… vollständig und mit derselben Absenderadresse' );
+t_ok( ! empty( get_option( 'sgnl_mail_status' )['fehler'] ), '… Störung bleibt im Dashboard sichtbar' );
+@unlink( $gm_out );
+t_ok( '' !== sgnl_mail_test( 'erika@example.org' ) && ! is_file( $gm_out ), 'Test-Mail nimmt nie den Ausweichweg' );
+remove_action( 'phpmailer_init', $gm_init );
+$gm_send = array( 202, '' );
+t_eq( sgnl_mail_test( 'erika@example.org' ), '', 'Test-Mail klappt wieder' );
+t_ok( empty( get_option( 'sgnl_mail_status' )['fehler'] ), '… Hinweis verschwindet' );
+t_ok( ! sgnl_cache_option_matters( 'sgnl_mail_status' ) && ! sgnl_cache_option_matters( 'sgnl_mail' ), 'Mailversand leert den Seiten-Cache nicht' );
+ob_start();
+sgnl_mail_page();
+$gm_html = ob_get_clean();
+t_has( $gm_html, 'no-reply@sgnl.example', 'Einstellungsseite zeigt den Absender' );
+t_not( $gm_html, 'sehr-geheim', '… aber nie den Schlüssel' );
+wp_set_current_user( $gm_user );
+foreach ( array( $gm_file, $gm_bin, $gm_out ) as $f ) {
+	@unlink( $f );
+}
+remove_filter( 'pre_http_request', $gm_http, 5 );
+delete_transient( sgnl_mail_token_key() );
+delete_option( 'sgnl_mail' );
+delete_option( 'sgnl_mail_status' );
+
+/* =========================================================================
  * Mediathek-Ordner (ersetzt FileBird)
  * ====================================================================== */
 t_section( 'Mediathek-Ordner' );

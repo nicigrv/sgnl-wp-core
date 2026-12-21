@@ -3,7 +3,7 @@
  * Plugin Name:       SG Neptun Funktionen
  * Plugin URI:        https://sgnl.de/
  * Description:       Vereinsfunktionen der SG Neptun: Termine (Terminplan, Archiv, PDF), Datenbank mit Live-Wettkämpfen, Galerie-Übersicht, Tabellen-Verwaltung, Formular „Kontaktdaten ändern“ für Mitglieder, Mediathek-Ordner, Protokoll, Seiten-Cache, Cookie-Banner, Hinweise (Popups), Weiterleitungen, iFrame-Block, Kommentare aus, Weihnachten & Silvester (Schnee, Feuerwerk), Dokumente immer in neuem Tab, Umstellung von alten Plugins. Ersetzt TablePress, CookieYes, Popup Maker, Redirect Redirection, Advanced iFrame, Disable Comments, FileBird und Simple History.
- * Version:           1.20.0
+ * Version:           1.21.0
  * Requires at least: 6.6
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SGNL_CORE_VERSION', '1.20.0' );
+define( 'SGNL_CORE_VERSION', '1.21.0' );
 define( 'SGNL_CORE_FILE', __FILE__ );
 define( 'SGNL_CORE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SGNL_CORE_URL', plugin_dir_url( __FILE__ ) );
@@ -27,6 +27,7 @@ require SGNL_CORE_DIR . 'inc/helpers.php';
 // Seiten-Cache zuerst: liefert gecachte Seiten aus, bevor der Rest geladen wird
 require SGNL_CORE_DIR . 'inc/cache.php';
 require SGNL_CORE_DIR . 'inc/class-github-updater.php';
+require SGNL_CORE_DIR . 'inc/mail.php';
 
 // Updates direkt aus GitHub (Dashboard → Aktualisierungen).
 new SGNL_Core_GitHub_Updater( array(
