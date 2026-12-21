@@ -53,9 +53,18 @@ sleep 4
 out=$(kd_post /tmp/kd-post.html --data-urlencode 'sgnl_kd[vorname]=Http' --data-urlencode 'sgnl_kd[nachname]=Testmitglied' \
   --data-urlencode 'sgnl_kd[geburtsdatum]=2010-02-03' --data-urlencode 'sgnl_kd[wer]=selbst' --data-urlencode 'sgnl_kd[bereiche][]=telefon' \
   --data-urlencode 'sgnl_kd[mobil]=0170 7654321' --data-urlencode 'sgnl_kd[kontakt_email]=http@example.org' --data-urlencode 'sgnl_kd[datenschutz]=1' --data-urlencode 'sgnl_kd[website]=')
-case "$out" in 303*"kontaktdaten=gesendet#kontaktdaten") ok "Absenden → Weiterleitung auf die Danke-Seite";; *) fail "Absenden → $out"; grep -o 'sgnl-kd__alert.\{0,300\}' /tmp/kd-post.html;; esac
+case "$out" in 303*"kontaktdaten=code&vorgang="*"#kontaktdaten") ok "Absenden → Weiterleitung zur Code-Eingabe";; *) fail "Absenden → $out"; grep -o 'sgnl-kd__alert.\{0,300\}' /tmp/kd-post.html;; esac
+kd_count() { wp --path="$WP" post list --post_type=sgnl_kontakt --post_status=any --title='Testmitglied, Http' --format=count 2>/dev/null; }
+[ "$(kd_count)" = "0" ] && ok "Ohne Code keine Meldung" || fail "Meldung schon vor dem Code gespeichert"
+V=$(echo "$out" | sed 's/.*vorgang=//;s/#.*//')
+has "$KD?kontaktdaten=code&vorgang=$V" 'one-time-code' && ok "Seite „Code eingeben“" || fail "Code-Seite fehlt"
+kd_code() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode "sgnl_kd_code[vorgang]=$V" --data-urlencode "sgnl_kd_code[code]=$1" "$BASE$KD?kontaktdaten=code&vorgang=$V"; }
+out=$(kd_code 111111)
+case "$out" in 200*) ok "Falscher Code → abgelehnt";; *) fail "Falscher Code → $out";; esac
+out=$(kd_code 123456) # fester Test-Code, siehe tests/run.php
+case "$out" in 303*"kontaktdaten=gesendet#kontaktdaten") ok "Richtiger Code → Danke-Seite";; *) fail "Richtiger Code → $out";; esac
 has "$KD?kontaktdaten=gesendet" 'Vielen Dank' && ok "Danke-Seite" || fail "Danke-Seite fehlt"
-n=$(wp --path="$WP" post list --post_type=sgnl_kontakt --post_status=any --title='Testmitglied, Http' --format=count 2>/dev/null)
+n=$(kd_count)
 [ "$n" = "1" ] && ok "Meldung im Dashboard gespeichert" || fail "Meldung nicht gespeichert ($n)"
 qpdf --check "$DIR/kontaktdaten.pdf" > /dev/null && ok "PDF „Änderung der Mitgliedsdaten“ ist gültig" || fail "PDF Datenänderung ungültig"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/wp-admin/admin-post.php?action=sgnl_kd_pdf&id=1")
