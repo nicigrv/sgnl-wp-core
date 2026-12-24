@@ -53,15 +53,20 @@
 	padding: 0 16px 18px !important;
 }
 .sgnl-team--start .sgnl-tile__band {
-	align-self: stretch; margin: 0 -16px; height: 66px; padding-top: 11px;
-	font-size: .68rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .92);
-	background: var(--navy, #0B2A5B);
+	/* Bahnblau mit Lichtschein, unten die Vereinswelle; Beschriftung mit Abstand zum Foto */
+	--band: var(--navy, #0B2A5B); --band-glow: rgba(31, 68, 184, .75);
+	align-self: stretch; box-sizing: border-box; margin: 0 -16px; height: 96px; padding-top: 15px;
+	font-size: .68rem; line-height: 1.2; font-weight: 600; letter-spacing: .14em; text-indent: .14em; text-transform: uppercase; color: #fff;
+	background: radial-gradient(120% 150% at 100% 0, var(--band-glow), transparent 62%), var(--band);
+	-webkit-mask: var(--band-wave) center bottom / 100% 100% no-repeat;
+	mask: var(--band-wave) center bottom / 100% 100% no-repeat;
+	--band-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 96' preserveAspectRatio='none'%3E%3Cpath d='M0 0H280V80C235 66 195 72 140 84S45 96 0 80Z'/%3E%3C/svg%3E");
 }
-.sgnl-team--start .sgnl-tile--trainer .sgnl-tile__band { background: var(--primary, #1F44B8); }
-.sgnl-team--start .sgnl-tile--jugend .sgnl-tile__band { background: var(--lane-red, #D7263D); }
+.sgnl-team--start .sgnl-tile--trainer .sgnl-tile__band { --band: var(--primary, #1F44B8); --band-glow: rgba(11, 134, 181, .75); }
+.sgnl-team--start .sgnl-tile--jugend .sgnl-tile__band { --band: var(--lane-red, #D7263D); --band-glow: rgba(255, 255, 255, .16); }
 .sgnl-team--start > .sgnl-tile > .sgnl-tile__img {
 	width: 100px !important; height: 100px; flex: none;
-	margin: -38px auto 12px !important;
+	margin: -52px auto 14px !important; position: relative;
 	border-radius: 50%;
 	box-shadow: 0 0 0 4px #fff, 0 4px 14px rgba(7, 29, 64, .18);
 }
@@ -126,9 +131,9 @@
 @media (max-width: 760px) {
 	.sgnl-team.sgnl-team--tiles { --tile-gap: 12px; }
 	.sgnl-team.sgnl-team--start > .sgnl-tile:not(.sgnl-tile--cta) { flex-basis: calc((100% - var(--tile-gap)) / 2); min-width: 0; padding: 0 10px 14px !important; }
-	.sgnl-team--start .sgnl-tile__band { margin: 0 -10px; height: 52px; padding-top: 8px; font-size: .6rem; letter-spacing: .1em; }
+	.sgnl-team--start .sgnl-tile__band { margin: 0 -10px; height: 80px; padding-top: 12px; font-size: .6rem; letter-spacing: .1em; }
 	.sgnl-team--start > .sgnl-tile > .sgnl-tile__img, .sgnl-team--start .sgnl-tile__img img { width: 80px !important; height: 80px !important; }
-	.sgnl-team--start > .sgnl-tile > .sgnl-tile__img { margin-top: -30px !important; margin-bottom: 10px !important; }
+	.sgnl-team--start > .sgnl-tile > .sgnl-tile__img { margin-top: -44px !important; margin-bottom: 10px !important; }
 	.sgnl-team--start .sgnl-tile__name { font-size: .95rem !important; }
 	.sgnl-team--start .sgnl-tag, .sgnl-team--start .sgnl-tile > p { font-size: .8rem; }
 }

@@ -736,8 +736,25 @@ t_eq( substr( $pdf, 0, 8 ), '%PDF-1.4', 'PDF-Kopf' );
 t_eq( substr( $pdf, -5 ), '%%EOF', 'PDF-Ende' );
 t_ok( preg_match_all( '#/Type /Page /Parent#', $pdf ) > 1, 'Mehrere Seiten' );
 t_ok( substr_count( $pdf, '/S /URI' ) >= 35, 'Ausschreibungen sind verlinkt' );
-t_ok( false === strpos( gzuncompress_all( $pdf ), '&#' ), 'Keine HTML-Zeichen (&#…) im PDF' );
+t_ok( ! preg_match( '/^BT .*&#.* Tj ET$/m', gzuncompress_all( $pdf ) ), 'Keine HTML-Zeichen (&#…) im PDF' );
 file_put_contents( __DIR__ . '/ci/test.pdf', $pdf );
+t_has( $pdf, '/MediaBox [0 0 841.89 595.28]', 'Terminplan ist A4 quer' );
+t_has( $pdf, '/BaseFont /Lexend-SemiBold', 'Vereinsschrift ist eingebettet' );
+t_has( $pdf, '/Subtype /Image', 'Logo ist eingebettet' );
+$fer = SGNL_Events_PDF::months( array(
+	array( 'title' => 'Ferien', 'start' => '2026-06-29', 'end' => '2026-08-09', 'cat_slugs' => array( 'ferien' ) ),
+	array( 'title' => 'Lager', 'start' => '2026-07-30', 'end' => '2026-08-02', 'cat_slugs' => array( 'wettkampf' ) ),
+) );
+t_eq( array_map( 'count', $fer ), array( '2026-06' => 1, '2026-07' => 2, '2026-08' => 1 ), 'Ferien stehen in jedem Monat, andere Termine nur im ersten' );
+delete_option( 'sgnl_events_pdf_version' );
+$st = strtotime( '2027-02-01 12:00:00 UTC' );
+t_eq( sgnl_events_pdf_version( $st ), '27.01', 'PDF-Version beginnt im Jahr bei 1' );
+t_eq( sgnl_events_pdf_version( $st ), '27.01', '… bleibt ohne Änderung gleich' );
+t_eq( sgnl_events_pdf_version( $st + 60 ), '27.02', '… und zählt nach einer Änderung weiter' );
+delete_option( 'sgnl_events_pdf_version' );
+$fett = t_event( 'Hervorgehobener Termin', array( 'start' => t_day( 20 ), 'hervorheben' => '1' ) );
+t_eq( sgnl_event_get( $fett )['hervorheben'], '1', 'Hervorhebung wird gespeichert' );
+wp_delete_post( $fett, true );
 
 /* =========================================================================
  * Archivseiten automatisch

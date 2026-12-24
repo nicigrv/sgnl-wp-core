@@ -6,7 +6,7 @@
  * - Vergangene Termine verschwinden automatisch aus dem Terminplan und erscheinen
  *   im Archiv ihres Jahres – dort können Ergebnisse und Protokoll ergänzt werden
  * - Block "Termine" (Liste oder Kacheln, umschaltbar) bzw. Shortcode [sgnl_termine]
- * - Terminplan als PDF (A4), wird automatisch aus den Terminen erzeugt
+ * - Terminplan als PDF (A4 quer, Aufbau wie der gedruckte Plan), wird automatisch aus den Terminen erzeugt
  *
  * @package sgnl-core
  */
@@ -32,6 +32,7 @@ function sgnl_event_fields() {
 		'ergebnis'        => __( 'Ergebnisse', 'sgnl-core' ),
 		'protokoll'       => __( 'Protokoll', 'sgnl-core' ),
 		'anmeldung'       => __( 'Anmeldung (Anmeldeportal)', 'sgnl-core' ),
+		'hervorheben'     => __( 'Im Terminplan-PDF fett', 'sgnl-core' ),
 	);
 }
 
@@ -422,6 +423,25 @@ function sgnl_events_updated() {
 	return $last ? strtotime( $last . ' UTC' ) : time();
 }
 
+/**
+ * Version des Terminplans für die Fußzeile des PDFs: Jahr und laufende Nummer ("26.19").
+ * Die Nummer steigt, sobald sich der Stand der Termine geändert hat, und beginnt jedes Jahr neu.
+ *
+ * @param int $updated Stand (Zeitstempel).
+ * @return string
+ */
+function sgnl_events_pdf_version( $updated ) {
+	$v    = get_option( 'sgnl_events_pdf_version' );
+	$year = wp_date( 'y', $updated );
+	if ( ! is_array( $v ) || (int) $v['stand'] !== (int) $updated ) {
+		// 2026 geht es nach der letzten von Hand gepflegten Fassung (26.18) weiter.
+		$nr = is_array( $v ) && $v['jahr'] === $year ? (int) $v['nr'] : ( '26' === $year ? 18 : 0 );
+		$v  = array( 'jahr' => $year, 'nr' => $nr + 1, 'stand' => (int) $updated );
+		update_option( 'sgnl_events_pdf_version', $v, false );
+	}
+	return $v['jahr'] . '.' . sprintf( '%02d', $v['nr'] );
+}
+
 /* =========================================================================
  * Datumsangaben
  * ====================================================================== */
@@ -809,7 +829,8 @@ add_action( 'init', function () {
 		return;
 	}
 	require_once SGNL_CORE_DIR . 'inc/class-events-pdf.php';
-	$pdf = SGNL_Events_PDF::terminplan( sgnl_events_query( 'upcoming' ), sgnl_events_updated() );
+	$stand = sgnl_events_updated();
+	$pdf   = SGNL_Events_PDF::terminplan( sgnl_events_query( 'upcoming' ), $stand, sgnl_events_pdf_version( $stand ) );
 	nocache_headers();
 	header( 'Content-Type: application/pdf' );
 	header( 'Content-Disposition: inline; filename="Terminplan-SG-Neptun-Lampertheim.pdf"' );
@@ -1131,6 +1152,9 @@ function sgnl_event_details_box( $post ) {
 		</div>
 		<?php sgnl_events_file_field( 'ausschreibung', $e['ausschreibung'], __( 'Ausschreibung (optional)', 'sgnl-core' ), __( 'PDF aus der Mediathek wählen bzw. hochladen – oder einen Link einfügen. Kann leer bleiben, z. B. bei Ferien oder Jugendveranstaltungen.', 'sgnl-core' ) ); ?>
 		<?php sgnl_event_anmeldung_field( $e ); ?>
+		<div class="sgnl-ev__field is-wide">
+			<label><input type="checkbox" name="sgnl_event[hervorheben]" value="1" <?php checked( $e['hervorheben'], '1' ); ?>> <?php esc_html_e( 'Im Terminplan-PDF fett hervorheben (z. B. eigene Veranstaltungen)', 'sgnl-core' ); ?></label>
+		</div>
 	</div>
 	<?php
 }
@@ -1280,6 +1304,7 @@ function sgnl_event_save_fields( $post_id, array $in ) {
 		$vals[ $k ] = esc_url_raw( trim( (string) ( $in[ $k ] ?? '' ) ) );
 	}
 	$vals['anmeldung'] = function_exists( 'sgnl_anmeldung_normalisieren' ) ? sgnl_anmeldung_normalisieren( $in['anmeldung'] ?? '' ) : esc_url_raw( trim( (string) ( $in['anmeldung'] ?? '' ) ) );
+	$vals['hervorheben'] = empty( $in['hervorheben'] ) ? '' : '1';
 	foreach ( $vals as $k => $v ) {
 		if ( '' === $v ) {
 			delete_post_meta( $post_id, '_sgnl_' . $k );

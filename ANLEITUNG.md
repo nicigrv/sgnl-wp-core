@@ -68,7 +68,11 @@ Ergebnis: eigenes Theme ohne Mesmerize, alle Inhalte als normale WordPress-Blöc
   **Archiv seines Jahres**. Dort beim Termin **Ergebnisse** und **Protokoll** ergänzen.
 - Gibt es im Archiv ein neues Jahr (z. B. 2027), wird die Seite „Archiv 2027“ automatisch
   angelegt und im Menü unter „Archiv“ eingefügt.
-- Der Button **„Terminplan herunterladen“** erzeugt das PDF (A4) jedes Mal frisch aus den Terminen.
+- Der Button **„Terminplan herunterladen“** erzeugt das PDF jedes Mal frisch aus den Terminen. Ab 1.24.0 im Aufbau des
+  gedruckten Terminplans: A4 quer, Logo, Monatsbalken, Datum/Veranstaltung/Ort/Bahn/Teilnehmer, unten Stand und Version.
+  Ferien stehen kursiv in jedem Monat, in den sie reichen. Blaue Veranstaltungen öffnen beim Anklicken die Ausschreibung.
+  Fett wird ein Termin mit dem Häkchen „Im Terminplan-PDF fett hervorheben“. Die Version (z. B. 26.19) zählt bei
+  geänderten Terminen automatisch weiter und beginnt jedes Jahr neu.
 - Besucher können zwischen **Liste** und **Kacheln** wechseln; die Standardansicht ist im Block einstellbar.
 - In der Terminliste: Filter „Terminplan“ / „Archiv JJJJ“, A/E/P zeigt Ausschreibung/Ergebnisse/Protokoll,
   „Duplizieren“ für wiederkehrende Veranstaltungen.
